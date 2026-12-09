@@ -71,10 +71,16 @@ fn reads_the_whole_image_and_a_region() {
 
     let part = arrays::read(&src, &[0, 0, 0, 2, 1], &[1, 1, 1, 5, 7], 2).unwrap();
     assert_eq!(u16s(&part), window(&pixels, 2..5, 1..7));
+    // the threads dyna passes reach micro-reader's read; the pixels do not depend on them
+    for threads in [0, 1, 3] {
+        let again = arrays::read(&src, &[0, 0, 0, 2, 1], &[1, 1, 1, 5, 7], threads).unwrap();
+        assert_eq!(again, part, "threads {threads}");
+    }
 
-    // at least the buffer the region may be decoded into
+    // the buffer the region may be decoded into (micro-reader's own memory is booked in
+    // a gate's budget, not per read)
     let cost = src.cost(&[0, 0, 0, 2, 1], &[1, 1, 1, 5, 7], 2).unwrap();
-    assert!(cost >= 3 * 6 * 2, "{cost}");
+    assert_eq!(cost, 3 * 6 * 2);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

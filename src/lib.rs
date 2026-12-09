@@ -38,9 +38,12 @@
 //! ```
 
 use std::path::Path;
+use std::sync::Arc;
 
+mod budget;
 mod source;
 
+pub use budget::{largest_unit, Shares};
 pub use source::{array_dtype, levels, ImageSource};
 
 /// dyna-zarr's arrays crate, as microgate pins it.
@@ -55,12 +58,40 @@ pub use micro_reader::{DType, Error, ErrorKind, File, ImageInfo, LevelInfo, Read
 #[derive(Clone, Default)]
 pub struct Gate {
     reader: Reader,
+    budget: Option<Arc<budget::Budget>>,
 }
 
 impl Gate {
-    /// A gate over `reader` (its cache limits and threads).
+    /// A gate over `reader` (its cache limits and threads), with no budget of its own:
+    /// micro-reader's decoding keeps its own limit (a quarter of the memory unless set).
     pub fn new(reader: Reader) -> Self {
-        Self { reader }
+        Self {
+            reader,
+            budget: None,
+        }
+    }
+
+    /// A gate whose reading may hold `bytes` in all, reading on `threads` threads
+    /// (Workplan decision MG-2 = a): micro-reader's decoding gets what the files' read
+    /// units need, a margin stays free for dyna's view buffers, and micro-reader's cache
+    /// gets the rest ([`Shares::of`]). Each file the gate opens may raise the decoding
+    /// share, if its read unit is the largest so far. A writer takes its share when it
+    /// starts (a later release).
+    ///
+    /// The shares are micro-reader's limits for the whole process (its decoding limit and
+    /// the cache of its process engine, which this gate reads through), as eubi-bridge
+    /// sets them: use one gate with a budget per process. The memory a caller reads into
+    /// is not counted.
+    pub fn with_budget(bytes: usize, threads: usize) -> Self {
+        Self {
+            reader: Reader::with_engine(micro_reader::settings::engine(), threads),
+            budget: Some(Arc::new(budget::Budget::new(bytes, threads))),
+        }
+    }
+
+    /// How this gate's budget is shared out now; None for a gate without a budget.
+    pub fn shares(&self) -> Option<Shares> {
+        self.budget.as_ref().map(|b| b.shares())
     }
 
     /// The reader this gate opens files with.
@@ -84,7 +115,11 @@ impl Gate {
                 ),
             ));
         }
-        self.reader.open(path)
+        let file = self.reader.open(path)?;
+        if let Some(b) = &self.budget {
+            b.saw(&file)?;
+        }
+        Ok(file)
     }
 }
 

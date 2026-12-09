@@ -3,7 +3,7 @@
 ## 0.0.1 (unreleased)
 
 - `microgate::open` and `Gate::open`: open every format micro-reader reads, through
-  micro-reader's reader crate (micro-reader 0.7.0). Files opened through one `Gate` share
+  micro-reader's reader crate. Files opened through one `Gate` share
   its reader's cache and threads.
 - An OME-Zarr store is refused with an `Unsupported` error that names ome-zarr-pyramid;
   `microgate::is_ome_zarr` tells one apart.
@@ -11,7 +11,18 @@
   dyna's views and engine read it. A read decodes straight into the destination when its
   region is one block of it, and through a buffer otherwise. `microgate::levels` gives
   every level of an image; `microgate::array_dtype` maps micro-reader's element types to
-  dyna's. Reads use the file's own threads; the memory cost is an estimate.
+  dyna's. A read decodes on the threads dyna passes to it (`File::read_with_threads`).
+- `Gate::with_budget(bytes, threads)`: one memory budget for reading (Workplan decision
+  MG-2). micro-reader's decoding gets what the files' read units need
+  (`max(threads x min(unit, 16 MB), unit, micro-reader's floor)`), a margin of an eighth
+  (at most 256 MB) stays free for dyna's view buffers, and micro-reader's cache gets the
+  rest. Each opened file may raise the decoding share. `Gate::shares` shows the split,
+  `Shares::of` computes it, `largest_unit` gives a file's largest read unit. The limits
+  are micro-reader's for the whole process: one gate with a budget per process.
+- `ImageSource`'s cost counts only the buffer a read decodes into; micro-reader's own
+  memory is booked in a gate's budget.
+- micro-reader pinned at 194acd6 (its main after 0.7.0, with `Reader::open_format` and
+  `File::read_with_threads`).
 - dyna-zarr pinned at 0092730 (its main with the public `Out::write` and
   `Out::contiguous_mut`).
 - Re-exports micro-reader's reader crate (`microgate::reader`) and dyna-zarr's arrays

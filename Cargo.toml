@@ -25,8 +25,9 @@ categories = ["science", "multimedia::images"]
 # [patch."https://github.com/bugraoezdemir/dyna_zarr"]
 # dyna-zarr-arrays = { path = "../../../WS-OmeZarrPyramid/dyna_zarr/core/crates/arrays" }
 [dependencies]
-# micro-reader 0.7.0 (merge of PR #35)
-micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "e729e59e66f9976c159493e8f826b5a1533168d7" }
+# micro-reader main after 0.7.0: the merge of PR #36 (Reader::open_format,
+# File::read_with_threads)
+micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "194acd68cf0f1fdad38dc13fec7566ab88070e5b" }
 # dyna main with Out::write and Out::contiguous_mut (merge of PR #39). ome-zarr-pyramid's
 # crate and micro-glancer still pin 8699f9b: they move here before micro-glancer
 # depends on microgate (one dyna).
