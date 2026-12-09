@@ -15,13 +15,13 @@ use micro_reader::{DType, Error, ErrorKind, File, Result};
 /// one block of it (a plain read, or a view that keeps the layout), and otherwise decodes
 /// into a buffer and copies it in.
 ///
-/// Reads use the file's reader's threads (micro-reader's `Reader::with_threads`), not
-/// the `threads` dyna passes to a read.
+/// A read decodes on the `threads` dyna passes to it (micro-reader's
+/// `File::read_with_threads`), not the file's reader's.
 ///
-/// Its [`cost`](Source::cost) is an estimate, not the checked bound dyna's own sources
-/// give: micro-reader does not report the memory its decoders hold, so it counts the
-/// buffer a read may decode into and one decoded tile (one plane when the level stores
-/// no tiles).
+/// Its [`cost`](Source::cost) counts the buffer a read may decode into: micro-reader's
+/// own decoding memory and cache are bounded by micro-reader's limits, which a
+/// [`Gate::with_budget`](crate::Gate::with_budget) books in its [`Shares`](crate::Shares)
+/// (Workplan decision MG-2), not per read.
 pub struct ImageSource {
     file: Arc<File>,
     image: usize,
@@ -154,7 +154,7 @@ impl Source for ImageSource {
         start: &[u64],
         stop: &[u64],
         out: &Out,
-        _threads: usize,
+        threads: usize,
     ) -> std::result::Result<(), ReadError> {
         let r = region(&self.shape, start, stop)?;
         if out.dtype() != self.dtype {
@@ -177,12 +177,12 @@ impl Source for ImageSource {
         if let Some(block) = unsafe { out.contiguous_mut(&r)? } {
             return self
                 .file
-                .read(self.image, self.level, &pairs, block)
+                .read_with_threads(self.image, self.level, &pairs, block, threads)
                 .map_err(read_error);
         }
         let mut buf = vec![0u8; r.iter().product::<u64>() as usize * self.dtype.size()];
         self.file
-            .read(self.image, self.level, &pairs, &mut buf)
+            .read_with_threads(self.image, self.level, &pairs, &mut buf, threads)
             .map_err(read_error)?;
         // SAFETY: as above
         unsafe { out.write(&r, &buf) }
@@ -194,17 +194,8 @@ impl Source for ImageSource {
         stop: &[u64],
         _threads: usize,
     ) -> std::result::Result<u64, ReadError> {
-        let r = region(&self.shape, start, stop)?;
-        let item = self.dtype.size() as u64;
         // the buffer a read decodes into when its destination region is not one block
-        let buffer = r.iter().product::<u64>() * item;
-        // one decoded tile, or one plane when the level stores no tiles
-        let n = self.shape.len();
-        let tile = match &self.grid {
-            Some(g) => g[n - 2] * g[n - 1],
-            None if n >= 2 => self.shape[n - 2] * self.shape[n - 1],
-            None => 1,
-        } * item;
-        Ok(buffer + tile)
+        let r = region(&self.shape, start, stop)?;
+        Ok(r.iter().product::<u64>() * self.dtype.size() as u64)
     }
 }
