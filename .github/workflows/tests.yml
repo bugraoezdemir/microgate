@@ -20,7 +20,7 @@ jobs:
     name: fmt, clippy, one dyna
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: format and lint (toolchain from rust-toolchain.toml)
         run: |
           cargo fmt --all -- --check
@@ -45,7 +45,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # micro-reader's codecs build libjpeg-turbo with cmake (on every runner image);
       # without NASM it builds without SIMD, which only slows JPEG decoding
       - name: cargo test

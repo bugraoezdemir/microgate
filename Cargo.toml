@@ -27,5 +27,7 @@ categories = ["science", "multimedia::images"]
 [dependencies]
 # micro-reader 0.7.0 (merge of PR #35)
 micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "e729e59e66f9976c159493e8f826b5a1533168d7" }
-# the commit ome-zarr-pyramid's crate and micro-glancer pin today
-dyna-zarr-arrays = { git = "https://github.com/bugraoezdemir/dyna_zarr", rev = "8699f9b34a5bee5e550e7c436b65cf9de6aa99f7" }
+# dyna main with Out::write and Out::contiguous_mut (merge of PR #39). ome-zarr-pyramid's
+# crate and micro-glancer still pin 8699f9b: they move here before micro-glancer
+# depends on microgate (one dyna).
+dyna-zarr-arrays = { git = "https://github.com/bugraoezdemir/dyna_zarr", rev = "0092730a371b1828fc55cd05d68d490fa918c669" }

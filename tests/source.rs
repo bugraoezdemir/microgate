@@ -1,0 +1,189 @@
+//! micro-reader images read through dyna-zarr as sources, on files written here.
+
+mod common;
+
+use std::sync::Arc;
+
+use common::{scratch, write_tiff};
+use microgate::arrays::{self, DType, Out, Source, SourceRef, Transpose};
+use microgate::ImageSource;
+
+const W: u16 = 8;
+const H: u16 = 6;
+
+/// An 8 x 6 uint16 plane (value = 3 * index) and the opened file.
+fn plane(name: &str) -> (std::path::PathBuf, Arc<microgate::File>, Vec<u16>) {
+    let dir = scratch(name);
+    let path = dir.join("plane.tif");
+    let pixels: Vec<u16> = (0..W * H).map(|i| i * 3).collect();
+    write_tiff(&path, W, H, &pixels);
+    let file = Arc::new(microgate::open(&path).unwrap());
+    (dir, file, pixels)
+}
+
+fn u16s(bytes: &[u8]) -> Vec<u16> {
+    bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_ne_bytes(*c))
+        .collect()
+}
+
+/// The plane's values in rows `ys` and columns `xs`, row by row.
+fn window(pixels: &[u16], ys: std::ops::Range<usize>, xs: std::ops::Range<usize>) -> Vec<u16> {
+    let mut v = Vec::new();
+    for y in ys {
+        for x in xs.clone() {
+            v.push(pixels[y * W as usize + x]);
+        }
+    }
+    v
+}
+
+#[test]
+fn an_image_is_a_source_of_its_shape_and_type() {
+    let (dir, file, _) = plane("source-shape");
+    let src = ImageSource::new(file.clone(), 0, 0).unwrap();
+    assert_eq!(src.shape(), &[1, 1, 1, H as u64, W as u64]);
+    assert_eq!(src.dtype(), DType::UInt16);
+    assert_eq!((src.image(), src.level()), (0, 0));
+    // the grid follows the level's stored tiles along y and x, one plane deep
+    let (ty, tx) = file.images()[0].levels[0].tile;
+    match src.grid() {
+        None => assert!(ty == 0 || tx == 0),
+        Some(g) => {
+            assert_eq!(&g[..3], &[1, 1, 1]);
+            assert_eq!(g[3], (ty as u64).min(H as u64));
+            assert_eq!(g[4], (tx as u64).min(W as u64));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn reads_the_whole_image_and_a_region() {
+    let (dir, file, pixels) = plane("source-read");
+    let src = ImageSource::new(file, 0, 0).unwrap();
+
+    let all = arrays::read(&src, &[0; 5], &[1, 1, 1, H as u64, W as u64], 2).unwrap();
+    assert_eq!(u16s(&all), pixels);
+
+    let part = arrays::read(&src, &[0, 0, 0, 2, 1], &[1, 1, 1, 5, 7], 2).unwrap();
+    assert_eq!(u16s(&part), window(&pixels, 2..5, 1..7));
+
+    // at least the buffer the region may be decoded into
+    let cost = src.cost(&[0, 0, 0, 2, 1], &[1, 1, 1, 5, 7], 2).unwrap();
+    assert!(cost >= 3 * 6 * 2, "{cost}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn reads_into_part_of_a_larger_destination() {
+    // a region narrower than its destination is not one block of it: the read goes
+    // through a buffer and Out::write
+    let (dir, file, pixels) = plane("source-corner");
+    let src = ImageSource::new(file, 0, 0).unwrap();
+    let dshape = [1u64, 1, 1, 5, 10];
+    let mut buf = vec![0u8; 5 * 10 * 2];
+    {
+        let out = Out::new(&mut buf, &dshape, &[0, 0, 0, 1, 2], DType::UInt16).unwrap();
+        src.read_into(&[0, 0, 0, 2, 1], &[1, 1, 1, 5, 7], &out, 1)
+            .unwrap();
+    }
+    let got = u16s(&buf);
+    let want_rows = window(&pixels, 2..5, 1..7);
+    for y in 0..5 {
+        for x in 0..10 {
+            let v = got[y * 10 + x];
+            if (1..4).contains(&y) && (2..8).contains(&x) {
+                assert_eq!(v, want_rows[(y - 1) * 6 + (x - 2)], "at {y},{x}");
+            } else {
+                assert_eq!(v, 0, "outside the region at {y},{x}");
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn reads_through_dyna_views() {
+    let (dir, file, pixels) = plane("source-views");
+    let src: SourceRef = Arc::new(ImageSource::new(file, 0, 0).unwrap());
+
+    // every other column of rows 1..5
+    let s = arrays::sliced(
+        src.clone(),
+        &[0, 0, 0, 1, 0],
+        &[1, 1, 1, 5, W as u64],
+        &[1, 1, 1, 1, 2],
+    )
+    .unwrap();
+    assert_eq!(s.shape(), &[1, 1, 1, 4, 4]);
+    let got = u16s(&arrays::read(s.as_ref(), &[0; 5], &[1, 1, 1, 4, 4], 1).unwrap());
+    let mut want = Vec::new();
+    for y in 1..5 {
+        for x in (0..W as usize).step_by(2) {
+            want.push(pixels[y * W as usize + x]);
+        }
+    }
+    assert_eq!(got, want);
+
+    // y and x swapped
+    let t = Transpose::new(src, &[0, 1, 2, 4, 3]).unwrap();
+    let got = u16s(&arrays::read(&t, &[0; 5], &[1, 1, 1, W as u64, H as u64], 1).unwrap());
+    let mut want = Vec::new();
+    for x in 0..W as usize {
+        for y in 0..H as usize {
+            want.push(pixels[y * W as usize + x]);
+        }
+    }
+    assert_eq!(got, want);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn every_level_of_an_image() {
+    let (dir, file, pixels) = plane("source-levels");
+    let levels = microgate::levels(&file, 0).unwrap();
+    assert_eq!(levels.len(), file.images()[0].levels.len());
+    let all = arrays::read(
+        levels[0].as_ref(),
+        &[0; 5],
+        &[1, 1, 1, H as u64, W as u64],
+        1,
+    )
+    .unwrap();
+    assert_eq!(u16s(&all), pixels);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn refuses_what_is_not_there() {
+    let (dir, file, _) = plane("source-refusals");
+    let Err(e) = ImageSource::new(file.clone(), 1, 0) else {
+        panic!("image 1 of a one-image file");
+    };
+    assert_eq!(e.kind, microgate::ErrorKind::Argument);
+    let levels = file.images()[0].levels.len();
+    assert!(ImageSource::new(file.clone(), 0, levels).is_err());
+    assert!(microgate::levels(&file, 3).is_err());
+
+    let src = ImageSource::new(file, 0, 0).unwrap();
+    // outside the image
+    assert!(arrays::read(&src, &[0; 5], &[1, 1, 1, H as u64 + 1, W as u64], 1).is_err());
+    // a destination of another type
+    let mut buf = vec![0u8; (H as usize) * (W as usize) * 4];
+    let out = Out::new(
+        &mut buf,
+        &[1, 1, 1, H as u64, W as u64],
+        &[0; 5],
+        DType::Float32,
+    )
+    .unwrap();
+    let err = src
+        .read_into(&[0; 5], &[1, 1, 1, H as u64, W as u64], &out, 1)
+        .unwrap_err();
+    assert!(err.message.contains("uint16"), "{}", err.message);
+    let _ = std::fs::remove_dir_all(&dir);
+}
