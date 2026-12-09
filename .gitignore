@@ -1,0 +1,13 @@
+/target/
+/dist/
+/build/
+/.venv*/
+__pycache__/
+.pytest_cache/
+*.pyd
+*.so
+*.pdb
+# local [patch] overrides for checkouts of micro-reader and dyna-zarr
+/.cargo/config.toml
+# release notes (given to gh release create, not part of the repo)
+/release_notes_*.md

@@ -1,0 +1,5 @@
+# Pinned for reproducible builds, the same toolchain as micro-reader, dyna-zarr and
+# micro-glancer. rustup picks this up automatically inside this folder.
+[toolchain]
+channel = "1.98.1"
+components = ["rustfmt", "clippy"]

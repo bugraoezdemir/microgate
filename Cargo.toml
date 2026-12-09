@@ -1,0 +1,31 @@
+[package]
+name = "microgate"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+publish = false
+repository = "https://github.com/bugraoezdemir/microgate"
+readme = "README.md"
+rust-version = "1.98"
+description = "One gate to microscopy data in Rust: open any format micro-reader reads, and later OME-Zarr, read regions as dyna-zarr arrays, and write OME-Zarr"
+keywords = ["microscopy", "ome-zarr", "bioimaging", "image", "zarr"]
+categories = ["science", "multimedia::images"]
+
+# Pinned by git commit until the crates are on crates.io (Workplan MR39). Each rev must
+# stay in its repository's main history (merge PRs with a merge commit, never squash).
+#
+# One dyna: ome-zarr-pyramid's crate (joining with MR70) pins dyna-zarr too, and both
+# pins must be the same commit, or Cargo builds two copies of dyna-zarr-arrays and the
+# Source types stop matching. CI fails on a duplicated dyna-zarr crate.
+#
+# Local builds against checkouts instead of the pinned commits, in .cargo/config.toml
+# (not committed) or here while working:
+# [patch."https://github.com/bugraoezdemir/micro-reader"]
+# micro-reader = { path = "../micro-reader/reader" }
+# [patch."https://github.com/bugraoezdemir/dyna_zarr"]
+# dyna-zarr-arrays = { path = "../../../WS-OmeZarrPyramid/dyna_zarr/core/crates/arrays" }
+[dependencies]
+# micro-reader 0.7.0 (merge of PR #35)
+micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "e729e59e66f9976c159493e8f826b5a1533168d7" }
+# the commit ome-zarr-pyramid's crate and micro-glancer pin today
+dyna-zarr-arrays = { git = "https://github.com/bugraoezdemir/dyna_zarr", rev = "8699f9b34a5bee5e550e7c436b65cf9de6aa99f7" }

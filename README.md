@@ -1,0 +1,69 @@
+# microgate
+
+microgate reads any microscopy format and, later, writes OME-Zarr, in Rust. It is one
+gate to three libraries and adds no reader of its own:
+
+| Library | What it does | Rust crate | Python package |
+|---|---|---|---|
+| [micro-reader](https://github.com/bugraoezdemir/micro-reader) | reads the microscopes' own formats: CZI, ND2, LIF, OME-TIFF, the slide scanners, the HCS plates and more | `micro-reader` | `micro-reader` |
+| [ome-zarr-pyramid](https://github.com/Euro-BioImaging/ome_zarr_pyramid) | reads and writes OME-Zarr | `ome-zarr-pyramid` | `ome-zarr-pyramid` |
+| [dyna-zarr](https://github.com/bugraoezdemir/dyna_zarr) | arrays, and the engine that reads, transforms and writes them | `dyna-zarr-arrays` and others | `dyna-zarr` |
+| **microgate** | one `open` for all of them; later, conversion to OME-Zarr | `microgate` | none yet |
+
+Programs depend on microgate alone, not on the three libraries, so one set of versions
+travels together. The first user is [micro-glancer](https://github.com/bugraoezdemir/micro-glancer),
+the viewer.
+
+## Status
+
+microgate is new, and this first version does one thing: `microgate::open` opens every
+format micro-reader reads and lists its images, levels and metadata, and `File::read`
+reads regions.
+
+Not yet:
+
+- OME-Zarr. An OME-Zarr store is refused with a message that names ome-zarr-pyramid.
+- micro-reader images as dyna-zarr sources (it needs a public way to write into dyna's
+  read destination).
+- Writing OME-Zarr and converting.
+- A release on crates.io. Depend on it by git commit for now.
+
+## Use
+
+```toml
+[dependencies]
+microgate = { git = "https://github.com/bugraoezdemir/microgate", rev = "<commit>" }
+```
+
+```rust
+let file = microgate::open("scan.czi")?;
+for (i, image) in file.images().iter().enumerate() {
+    println!("{i}: {} {} {:?}", image.name, image.axes, image.levels[0].shape);
+}
+
+// the first 512 x 512 pixels of the first plane of image 0, full resolution
+let image = &file.images()[0];
+let region = [(0, 1), (0, 1), (0, 1), (0, 512), (0, 512)]; // t, c, z, y, x
+let mut out = vec![0u8; image.region_bytes(&region)];
+file.read(0, 0, &region, &mut out)?;
+```
+
+Files opened through one `microgate::Gate` share its reader's cache and threads.
+
+## Build
+
+- Rust 1.98 (pinned in `rust-toolchain.toml`).
+- `cmake` on the path: micro-reader's codecs build libjpeg-turbo with it. With NASM
+  also on the path, libjpeg-turbo gets its SIMD code; without, JPEG decoding is slower.
+- A C compiler (MSVC on Windows).
+
+`Cargo.lock` keeps `libdeflate-sys` at 1.26.1: 1.27.0 does not compile with MSVC
+("C atomics require C11 or later"), as of 2026-12-09.
+
+```
+cargo test --locked
+```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
