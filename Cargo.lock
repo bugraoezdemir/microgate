@@ -15,7 +15,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df3ca8d1551af9c10613a1d38022524dc2ea76206f87b36e9d273bbe8e3e8d05"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -395,7 +394,7 @@ dependencies = [
 [[package]]
 name = "dyna-zarr-arrays"
 version = "0.0.1"
-source = "git+https://github.com/bugraoezdemir/dyna_zarr?rev=8699f9b34a5bee5e550e7c436b65cf9de6aa99f7#8699f9b34a5bee5e550e7c436b65cf9de6aa99f7"
+source = "git+https://github.com/bugraoezdemir/dyna_zarr?rev=0092730a371b1828fc55cd05d68d490fa918c669#0092730a371b1828fc55cd05d68d490fa918c669"
 dependencies = [
  "dyna-zarr-filters",
  "dyna-zarr-transforms",
@@ -411,7 +410,7 @@ dependencies = [
 [[package]]
 name = "dyna-zarr-filters"
 version = "0.0.1"
-source = "git+https://github.com/bugraoezdemir/dyna_zarr?rev=8699f9b34a5bee5e550e7c436b65cf9de6aa99f7#8699f9b34a5bee5e550e7c436b65cf9de6aa99f7"
+source = "git+https://github.com/bugraoezdemir/dyna_zarr?rev=0092730a371b1828fc55cd05d68d490fa918c669#0092730a371b1828fc55cd05d68d490fa918c669"
 dependencies = [
  "rayon",
 ]
@@ -419,7 +418,7 @@ dependencies = [
 [[package]]
 name = "dyna-zarr-transforms"
 version = "0.0.1"
-source = "git+https://github.com/bugraoezdemir/dyna_zarr?rev=8699f9b34a5bee5e550e7c436b65cf9de6aa99f7#8699f9b34a5bee5e550e7c436b65cf9de6aa99f7"
+source = "git+https://github.com/bugraoezdemir/dyna_zarr?rev=0092730a371b1828fc55cd05d68d490fa918c669#0092730a371b1828fc55cd05d68d490fa918c669"
 dependencies = [
  "serde_json",
 ]

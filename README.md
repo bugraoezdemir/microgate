@@ -16,16 +16,18 @@ the viewer.
 
 ## Status
 
-microgate is new, and this first version does one thing: `microgate::open` opens every
-format micro-reader reads and lists its images, levels and metadata, and `File::read`
-reads regions.
+microgate is new. `microgate::open` opens every format micro-reader reads and lists its
+images, levels and metadata, and `File::read` reads regions. `ImageSource` gives one
+level of an image as a dyna-zarr source, so dyna's views (slices, transposes,
+concatenations, casts) and its engine read it; `microgate::levels` gives every level of
+an image that way.
 
 Not yet:
 
 - OME-Zarr. An OME-Zarr store is refused with a message that names ome-zarr-pyramid.
-- micro-reader images as dyna-zarr sources (it needs a public way to write into dyna's
-  read destination).
 - Writing OME-Zarr and converting.
+- An image source reads with the file's own threads, not the thread count dyna passes to
+  a read, and its memory cost is an estimate, because micro-reader reports neither yet.
 - A release on crates.io. Depend on it by git commit for now.
 
 ## Use

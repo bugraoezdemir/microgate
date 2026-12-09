@@ -22,10 +22,26 @@
 //!
 //! What this release does: [`open`] opens every format micro-reader reads, through
 //! micro-reader's reader crate, and refuses an OME-Zarr store with a message that says
-//! how to read it today. OME-Zarr, micro-reader images as dyna-zarr sources, and writing
-//! follow.
+//! how to read it today. [`ImageSource`] gives one level of an opened image as a
+//! dyna-zarr [`Source`](arrays::Source), so dyna's views and engine read it, and
+//! [`levels`] gives every level of an image that way. OME-Zarr and writing follow.
+//!
+//! ```no_run
+//! use std::sync::Arc;
+//! use microgate::arrays;
+//!
+//! let file = Arc::new(microgate::open("scan.czi")?);
+//! let src = microgate::ImageSource::new(file, 0, 0)?;
+//! let stop: Vec<u64> = arrays::Source::shape(&src).to_vec();
+//! let bytes = arrays::read(&src, &vec![0; stop.len()], &stop, 4).unwrap();
+//! # Ok::<(), microgate::Error>(())
+//! ```
 
 use std::path::Path;
+
+mod source;
+
+pub use source::{array_dtype, levels, ImageSource};
 
 /// dyna-zarr's arrays crate, as microgate pins it.
 pub use dyna_zarr_arrays as arrays;
