@@ -22,11 +22,14 @@ level of an image as a dyna-zarr source, so dyna's views (slices, transposes,
 concatenations, casts) and its engine read it; `microgate::levels` gives every level of
 an image that way. `Gate::with_budget(bytes, threads)` gives reading one memory budget:
 micro-reader's decoding gets what the files need, and its cache gets the rest, so a
-viewer finds its tiles again.
+viewer finds its tiles again. ome-zarr-pyramid's crate (`microgate::ozp`) and dyna-zarr's
+transforms crate (`microgate::transforms`) are re-exported at the commits microgate
+pins, so a program that reads OME-Zarr today depends on microgate alone.
 
 Not yet:
 
-- OME-Zarr. An OME-Zarr store is refused with a message that names ome-zarr-pyramid.
+- OME-Zarr through `microgate::open`. It refuses an OME-Zarr store with a message that
+  names ome-zarr-pyramid; read one with `microgate::ozp` until then.
 - Writing OME-Zarr and converting.
 - A writer's share of the memory budget (with writing).
 - A release on crates.io. Depend on it by git commit for now.

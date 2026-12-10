@@ -71,3 +71,15 @@ fn a_gate_shares_its_reader() {
     assert_eq!(file.images().len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// ome-zarr-pyramid's levels and microgate's sources are dyna-zarr Sources of one crate
+/// (one dyna): both go into one list of `SourceRef`. Compiling is the test.
+#[allow(dead_code)]
+fn ozp_levels_and_image_sources_share_one_dyna(
+    image: &microgate::ozp::Image,
+    file: std::sync::Arc<microgate::File>,
+) -> Vec<microgate::arrays::SourceRef> {
+    let zarr = image.level_array(0, 0).unwrap();
+    let ours = microgate::ImageSource::new(file, 0, 0).unwrap();
+    vec![std::sync::Arc::new(zarr), std::sync::Arc::new(ours)]
+}
