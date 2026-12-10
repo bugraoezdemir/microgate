@@ -5,6 +5,8 @@
 - `microgate::open` and `Gate::open`: open every format micro-reader reads, through
   micro-reader's reader crate. Files opened through one `Gate` share
   its reader's cache and threads.
+- `Gate::open_with(path, OpenOptions)`: micro-reader's open options (a tiled scene as one
+  stitched image with `mosaic`, ...); `OpenOptions` is re-exported.
 - An OME-Zarr store is refused with an `Unsupported` error that names ome-zarr-pyramid;
   `microgate::is_ome_zarr` tells one apart.
 - `ImageSource`: one level of one image of an opened file as a dyna-zarr `Source`, so

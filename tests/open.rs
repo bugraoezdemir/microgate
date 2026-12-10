@@ -83,3 +83,22 @@ fn ozp_levels_and_image_sources_share_one_dyna(
     let ours = microgate::ImageSource::new(file, 0, 0).unwrap();
     vec![std::sync::Arc::new(zarr), std::sync::Arc::new(ours)]
 }
+
+#[test]
+fn open_with_takes_micro_readers_options() {
+    let dir = scratch("open_with");
+    let path = dir.join("plane.tif");
+    let pixels: Vec<u16> = (0..12).collect();
+    write_tiff(&path, 4, 3, &pixels);
+
+    let gate = microgate::Gate::default();
+    let plain = gate.open(&path).unwrap();
+    let options = microgate::OpenOptions {
+        mosaic: true,
+        ..Default::default()
+    };
+    let stitched = gate.open_with(&path, options).unwrap();
+    // a file without tiles: the same image either way
+    assert_eq!(plain.images().len(), stitched.images().len());
+    assert_eq!(plain.images()[0].levels, stitched.images()[0].levels);
+}
