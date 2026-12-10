@@ -56,7 +56,9 @@ pub use micro_reader as reader;
 /// pins it: on the same dyna-zarr as [`arrays`], so its levels are the same Source type.
 pub use ome_zarr_pyramid as ozp;
 
-pub use micro_reader::{DType, Error, ErrorKind, File, ImageInfo, LevelInfo, Reader, Result};
+pub use micro_reader::{
+    DType, Error, ErrorKind, File, ImageInfo, LevelInfo, OpenOptions, Reader, Result,
+};
 
 /// The gate: opens files with one [`Reader`], so the files it opens share that reader's
 /// cache of decoded data and its thread count.
@@ -109,6 +111,13 @@ impl Gate {
     /// An OME-Zarr store is refused for now (an [`ErrorKind::Unsupported`] error that
     /// names ome-zarr-pyramid); microgate opens OME-Zarr in a later release.
     pub fn open(&self, path: impl AsRef<Path>) -> Result<File> {
+        self.open_with(path, OpenOptions::default())
+    }
+
+    /// [`Gate::open`] with micro-reader's open options: a tiled scene as one stitched
+    /// image (`mosaic`), a plate's file alone, every resolution level as an image, ...
+    /// ([`OpenOptions`], micro-reader's Python defaults when left at their default).
+    pub fn open_with(&self, path: impl AsRef<Path>, options: OpenOptions) -> Result<File> {
         let path = path.as_ref();
         if is_ome_zarr(path) {
             return Err(Error::new(
@@ -120,7 +129,7 @@ impl Gate {
                 ),
             ));
         }
-        let file = self.reader.open(path)?;
+        let file = self.reader.open_with(path, options)?;
         if let Some(b) = &self.budget {
             b.saw(&file)?;
         }
