@@ -27,5 +27,8 @@
   `Out::contiguous_mut`).
 - Re-exports micro-reader's reader crate (`microgate::reader`) and dyna-zarr's arrays
   crate (`microgate::arrays`) at the commits microgate pins.
+- Re-exports ome-zarr-pyramid's crate (`microgate::ozp`, pinned at 5f1ccdd, its crate on
+  the same dyna-zarr) and dyna-zarr's transforms crate (`microgate::transforms`), so
+  micro-glancer depends on microgate alone and one set of pins travels together.
 - CI: fmt, clippy, cargo test on Linux, macOS and Windows, and a check that only one
   copy of each dyna-zarr crate is built.

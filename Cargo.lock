@@ -1102,7 +1102,9 @@ name = "microgate"
 version = "0.0.1"
 dependencies = [
  "dyna-zarr-arrays",
+ "dyna-zarr-transforms",
  "micro-reader",
+ "ome-zarr-pyramid",
 ]
 
 [[package]]
@@ -1265,6 +1267,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c7959d3349f484aec36462f98226983578bf7d33f9b034c32967489c7000e1f"
 dependencies = [
  "phf",
+]
+
+[[package]]
+name = "ome-zarr-pyramid"
+version = "0.0.1"
+source = "git+https://github.com/Euro-BioImaging/ome_zarr_pyramid?rev=5f1ccdd716d8488bcb160141f77559445b2cbd60#5f1ccdd716d8488bcb160141f77559445b2cbd60"
+dependencies = [
+ "dyna-zarr-arrays",
+ "dyna-zarr-transforms",
+ "serde_json",
+ "zarrs",
+ "zarrs_zip",
 ]
 
 [[package]]

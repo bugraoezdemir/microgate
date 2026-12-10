@@ -5,7 +5,7 @@
 //! - [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads the microscopes'
 //!   own formats (CZI, ND2, LIF, OME-TIFF, the slide scanners, the HCS plates and more);
 //! - [ome-zarr-pyramid](https://github.com/Euro-BioImaging/ome_zarr_pyramid) reads and
-//!   writes OME-Zarr (joining in a later release);
+//!   writes OME-Zarr (re-exported as [`ozp`]; [`open`] takes OME-Zarr in a later release);
 //! - [dyna-zarr](https://github.com/bugraoezdemir/dyna_zarr) holds the arrays and the
 //!   engine that reads, transforms and writes them.
 //!
@@ -48,8 +48,13 @@ pub use source::{array_dtype, levels, ImageSource};
 
 /// dyna-zarr's arrays crate, as microgate pins it.
 pub use dyna_zarr_arrays as arrays;
+/// dyna-zarr's transforms crate (coordinate systems and their edges), as microgate pins it.
+pub use dyna_zarr_transforms as transforms;
 /// micro-reader's reader crate, as microgate pins it.
 pub use micro_reader as reader;
+/// ome-zarr-pyramid's crate (OME-Zarr images, levels and their matrices), as microgate
+/// pins it: on the same dyna-zarr as [`arrays`], so its levels are the same Source type.
+pub use ome_zarr_pyramid as ozp;
 
 pub use micro_reader::{DType, Error, ErrorKind, File, ImageInfo, LevelInfo, Reader, Result};
 
