@@ -149,6 +149,46 @@ fn reads_through_dyna_views() {
 }
 
 #[test]
+fn reads_every_nth_pixel_by_stepped_reads() {
+    let (dir, file, pixels) = plane("source-stepped");
+    let src: SourceRef = Arc::new(ImageSource::new(file, 0, 0).unwrap());
+    // the image's own stepped view (micro-reader's stepped reads), from a phase on
+    let v = src.stepped(&[0, 0, 0, 1, 2], &[1, 1, 1, 2, 3]).unwrap();
+    assert_eq!(v.shape(), &[1, 1, 1, 3, 2]);
+    let got = u16s(&arrays::read(v.as_ref(), &[0; 5], &[1, 1, 1, 3, 2], 1).unwrap());
+    let want: Vec<u16> = [1usize, 3, 5]
+        .iter()
+        .flat_map(|&y| [2usize, 5].map(|x| pixels[y * W as usize + x]))
+        .collect();
+    assert_eq!(got, want);
+    // a part of it, into part of a larger destination
+    let part = u16s(&arrays::read(v.as_ref(), &[0, 0, 0, 1, 1], &[1, 1, 1, 3, 2], 1).unwrap());
+    assert_eq!(part, vec![want[3], want[5]]);
+    // a strided overview through dyna's sliced, which takes the stepped view: elements
+    // 0, f, 2f, ... (dyna's stride gives the same through a plain stepped slice)
+    let s = arrays::sliced(src.clone(), &[0; 5], src.shape(), &[1, 1, 1, 4, 4]).unwrap();
+    assert_eq!(s.shape(), &[1, 1, 1, 2, 2]);
+    let got = u16s(&arrays::read(s.as_ref(), &[0; 5], &[1, 1, 1, 2, 2], 1).unwrap());
+    assert_eq!(got, window_stepped(&pixels, 4));
+    let plain = arrays::stride(src, &[1, 1, 1, 4, 4]).unwrap();
+    let got = u16s(&arrays::read(&plain, &[0; 5], &[1, 1, 1, 2, 2], 1).unwrap());
+    assert_eq!(got, window_stepped(&pixels, 4));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Every `f`-th row and column of the plane.
+fn window_stepped(pixels: &[u16], f: usize) -> Vec<u16> {
+    (0..H as usize)
+        .step_by(f)
+        .flat_map(|y| {
+            (0..W as usize)
+                .step_by(f)
+                .map(move |x| pixels[y * W as usize + x])
+        })
+        .collect()
+}
+
+#[test]
 fn every_level_of_an_image() {
     let (dir, file, pixels) = plane("source-levels");
     let levels = microgate::levels(&file, 0).unwrap();

@@ -23,6 +23,11 @@
   are micro-reader's for the whole process: one gate with a budget per process.
 - `ImageSource`'s cost counts only the buffer a read decodes into; micro-reader's own
   memory is booked in a gate's budget.
+- `Source::stepped` on `ImageSource`: a stepped view of an image (every n-th pixel, as
+  dyna's `sliced` asks for) reads through micro-reader's `File::read_stepped`, which
+  decodes only the read units that hold kept positions, instead of reading the whole
+  region and dropping the rest. Its cost is the region read plus one piece of a stepped
+  read (`micro_reader::stepped::STEPPED_READ_BYTES`).
 - micro-reader pinned at 194acd6 (its main after 0.7.0, with `Reader::open_format` and
   `File::read_with_threads`).
 - dyna-zarr pinned at 0092730 (its main with the public `Out::write` and

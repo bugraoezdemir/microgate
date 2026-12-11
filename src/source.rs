@@ -198,4 +198,107 @@ impl Source for ImageSource {
         let r = region(&self.shape, start, stop)?;
         Ok(r.iter().product::<u64>() * self.dtype.size() as u64)
     }
+
+    /// Every `step`-th element from `phase` on, read by micro-reader's stepped reads
+    /// (`File::read_stepped`): only the read units (rows, strips, tiles) that hold kept
+    /// elements are decoded, so a strided overview of a large image reads a fraction of
+    /// it (dyna's `sliced` and `stride` take it).
+    fn stepped(&self, phase: &[u64], step: &[u64]) -> Option<SourceRef> {
+        if phase.len() != self.shape.len() || step.len() != self.shape.len() || step.contains(&0) {
+            return None;
+        }
+        let shape = self
+            .shape
+            .iter()
+            .zip(phase.iter().zip(step))
+            .map(|(&n, (&p, &s))| n.saturating_sub(p).div_ceil(s))
+            .collect();
+        Some(Arc::new(SteppedImage {
+            file: self.file.clone(),
+            image: self.image,
+            level: self.level,
+            phase: phase.to_vec(),
+            step: step.to_vec(),
+            shape,
+            dtype: self.dtype,
+        }))
+    }
+}
+
+/// An [`ImageSource`]'s every `step`-th element from `phase` on (see
+/// [`Source::stepped`]): element `i` is the image's `phase + i * step`, per axis.
+struct SteppedImage {
+    file: Arc<File>,
+    image: usize,
+    level: usize,
+    phase: Vec<u64>,
+    step: Vec<u64>,
+    shape: Vec<u64>,
+    dtype: ArrayDType,
+}
+
+impl Source for SteppedImage {
+    fn shape(&self) -> &[u64] {
+        &self.shape
+    }
+
+    fn dtype(&self) -> ArrayDType {
+        self.dtype
+    }
+
+    fn read_into(
+        &self,
+        start: &[u64],
+        stop: &[u64],
+        out: &Out,
+        _threads: usize,
+    ) -> std::result::Result<(), ReadError> {
+        let r = region(&self.shape, start, stop)?;
+        if out.dtype() != self.dtype {
+            return Err(ReadError::new(format!(
+                "reading {} into a {} destination",
+                self.dtype.name(),
+                out.dtype().name()
+            )));
+        }
+        if r.contains(&0) {
+            return Ok(());
+        }
+        // the image's span of each axis, from the first kept element to just past the last
+        let spans: Vec<(usize, usize)> = (0..r.len())
+            .map(|i| {
+                let first = self.phase[i] + start[i] * self.step[i];
+                let last = self.phase[i] + (stop[i] - 1) * self.step[i];
+                (first as usize, last as usize + 1)
+            })
+            .collect();
+        let steps: Vec<usize> = self.step.iter().map(|&s| s as usize).collect();
+        // SAFETY: this read owns its region of the destination (Source::read_into's
+        // contract), and only this thread writes it.
+        if let Some(block) = unsafe { out.contiguous_mut(&r)? } {
+            return self
+                .file
+                .read_stepped(self.image, self.level, &spans, &steps, block)
+                .map(|_| ())
+                .map_err(read_error);
+        }
+        let mut buf = vec![0u8; r.iter().product::<u64>() as usize * self.dtype.size()];
+        self.file
+            .read_stepped(self.image, self.level, &spans, &steps, &mut buf)
+            .map_err(read_error)?;
+        // SAFETY: as above
+        unsafe { out.write(&r, &buf) }
+    }
+
+    fn cost(
+        &self,
+        start: &[u64],
+        stop: &[u64],
+        _threads: usize,
+    ) -> std::result::Result<u64, ReadError> {
+        // the output buffer and one piece of a stepped read at most
+        let r = region(&self.shape, start, stop)?;
+        Ok(r.iter().product::<u64>() * self.dtype.size() as u64
+            + micro_reader::stepped::STEPPED_READ_BYTES as u64)
+    }
 }

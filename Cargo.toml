@@ -28,9 +28,9 @@ categories = ["science", "multimedia::images"]
 # [patch."https://github.com/Euro-BioImaging/ome_zarr_pyramid"]
 # ome-zarr-pyramid = { path = "../../../WS-OmeZarrPyramid/ome_zarr_pyramid/core/crates/ome-zarr-pyramid" }
 [dependencies]
-# micro-reader main after 0.7.0: the merge of PR #36 (Reader::open_format,
-# File::read_with_threads)
-micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "194acd68cf0f1fdad38dc13fec7566ab88070e5b" }
+# micro-reader main after 0.7.1: the merge of PR #39 (faster plate opening, the
+# third companion check, main data first in folders, stepped reads)
+micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "cb6f2d949991299051e716a5f3995883d46c29ac" }
 # dyna main with Out::write and Out::contiguous_mut (merge of PR #39), the commit
 # ome-zarr-pyramid's crate pins below
 dyna-zarr-arrays = { git = "https://github.com/bugraoezdemir/dyna_zarr", rev = "0092730a371b1828fc55cd05d68d490fa918c669" }
