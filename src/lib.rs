@@ -41,6 +41,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 mod budget;
+pub mod model;
 mod source;
 
 pub use budget::{largest_unit, Shares};
@@ -82,8 +83,9 @@ impl Gate {
     /// (Workplan decision MG-2 = a): micro-reader's decoding gets what the files' read
     /// units need, a margin stays free for dyna's view buffers, and micro-reader's cache
     /// gets the rest ([`Shares::of`]). Each file the gate opens may raise the decoding
-    /// share, if its read unit is the largest so far. A writer takes its share when it
-    /// starts (a later release).
+    /// share, if its read unit is the largest so far; a file that declares no read unit
+    /// counts as 16 MB, the unit assumed before any file is opened. A writer takes its
+    /// share when it starts (a later release).
     ///
     /// The shares are micro-reader's limits for the whole process (its decoding limit and
     /// the cache of its process engine, which this gate reads through), as eubi-bridge

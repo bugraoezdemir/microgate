@@ -86,11 +86,14 @@ impl Budget {
     }
 
     /// Count `file`'s largest read unit, and share the budget out again if it is the
-    /// largest so far.
+    /// largest so far. A file that declares no read unit counts as [`STREAM_BYTES`]: it
+    /// still decodes blocks, up to the stream threshold each (an InCell or MetaXpress
+    /// TIFF reserves that much per read), so it must not keep the share of a smaller
+    /// unit another file declared before it. Leaving it out let a DICOM's 1 MB unit hold
+    /// micro-reader's decoding limit at its 64 MB floor while the plate opened next
+    /// needed 20 MB per thread (2026-12-14).
     pub(crate) fn saw(&self, file: &File) -> Result<()> {
-        let Some(unit) = largest_unit(file)? else {
-            return Ok(());
-        };
+        let unit = largest_unit(file)?.unwrap_or(STREAM_BYTES);
         let mut largest = self.unit.lock().unwrap_or_else(|p| p.into_inner());
         if largest.is_some_and(|u| u >= unit) {
             return Ok(());

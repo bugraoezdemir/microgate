@@ -26,10 +26,22 @@ viewer finds its tiles again. ome-zarr-pyramid's crate (`microgate::ozp`) and dy
 transforms crate (`microgate::transforms`) are re-exported at the commits microgate
 pins, so a program that reads OME-Zarr today depends on microgate alone.
 
+`microgate::model` describes an image the same way whatever it was read from: an
+OME-Zarr image (`model::Image::from_zarr`, levels read straight from its Zarr arrays) or
+an image of a file (`model::Image::from_file`). Plates (`model::Plate`, from an NGFF
+plate or from a file's wells and fields) and groups of images (`model::Group`: a well, a
+bioformats2raw or NGFF 0.6 collection) give their images in the same form. An image has
+named axes with their kinds
+and units, levels as dyna-zarr arrays each with its matrix from index to world
+coordinates, its channels and rendering settings, and its role (an image or a label
+image). An OME-Zarr image keeps everything NGFF stores, NGFF 0.6 coordinate systems
+included; a file's image is placed from its pixel sizes and position, as its converted
+OME-Zarr would be.
+
 Not yet:
 
 - OME-Zarr through `microgate::open`. It refuses an OME-Zarr store with a message that
-  names ome-zarr-pyramid; read one with `microgate::ozp` until then.
+  names ome-zarr-pyramid; read one with `microgate::model` or `microgate::ozp` until then.
 - Writing OME-Zarr and converting.
 - A writer's share of the memory budget (with writing).
 - A release on crates.io. Depend on it by git commit for now.
