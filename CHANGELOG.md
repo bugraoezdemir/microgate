@@ -18,7 +18,12 @@
   MG-2). micro-reader's decoding gets what the files' read units need
   (`max(threads x min(unit, 16 MB), unit, micro-reader's floor)`), a margin of an eighth
   (at most 256 MB) stays free for dyna's view buffers, and micro-reader's cache gets the
-  rest. Each opened file may raise the decoding share. `Gate::shares` shows the split,
+  rest. Each opened file may raise the decoding share; a file that declares no read unit
+  counts as 16 MB, the unit assumed at the start. Before (fixed 2026-12-14), such a file
+  was left out, so a smaller unit declared earlier held the decoding limit at
+  micro-reader's 64 MB floor: micro-glancer opened a DICOM (1 MB units) and then an
+  InCell plate whose reads need 20 MB per thread, and hung (with micro-reader's nested
+  reservations, fixed there). `Gate::shares` shows the split,
   `Shares::of` computes it, `largest_unit` gives a file's largest read unit. The limits
   are micro-reader's for the whole process: one gate with a budget per process.
 - `ImageSource`'s cost counts only the buffer a read decodes into; micro-reader's own
@@ -28,14 +33,37 @@
   decodes only the read units that hold kept positions, instead of reading the whole
   region and dropping the rest. Its cost is the region read plus one piece of a stepped
   read (`micro_reader::stepped::STEPPED_READ_BYTES`).
-- micro-reader pinned at 194acd6 (its main after 0.7.0, with `Reader::open_format` and
-  `File::read_with_threads`).
+- micro-reader pinned at d913f56, its release 0.7.2 (with `Reader::open_format`,
+  `File::read_with_threads`, `File::read_stepped`, and reservations that do not wait
+  on a thread already holding part of the budget).
 - dyna-zarr pinned at 0092730 (its main with the public `Out::write` and
   `Out::contiguous_mut`).
 - Re-exports micro-reader's reader crate (`microgate::reader`) and dyna-zarr's arrays
   crate (`microgate::arrays`) at the commits microgate pins.
-- Re-exports ome-zarr-pyramid's crate (`microgate::ozp`, pinned at 5f1ccdd, its crate on
-  the same dyna-zarr) and dyna-zarr's transforms crate (`microgate::transforms`), so
-  micro-glancer depends on microgate alone and one set of pins travels together.
+- Re-exports ome-zarr-pyramid's crate (`microgate::ozp`, pinned at e49ebc4, its crate
+  with the OME-Zarr model, on the same dyna-zarr) and dyna-zarr's transforms crate
+  (`microgate::transforms`), so micro-glancer depends on microgate alone and one set of
+  pins travels together.
 - CI: fmt, clippy, cargo test on Linux, macOS and Windows, and a check that only one
   copy of each dyna-zarr crate is built.
+- `microgate::model` (Workplan decision MG-3 = b): one description of an image for
+  every source. `model::Image::from_zarr(group, rel, name, scene)` reads an OME-Zarr image
+  through ome-zarr-pyramid's crate: its first multiscale, every level's array (straight
+  from the Zarr array, with its decode unit) and matrix with the image's placement among
+  its neighbours (NGFF 0.6 scenes), its `omero` block, its role (`Role::Label` for an
+  `image-label`), its NGFF version, coordinate system and edges.
+  `model::Image::from_file(file, i)` describes image `i` of a micro-reader file the same
+  way: micro-reader's axes with NGFF kinds, matrices from the file's pixel sizes and
+  position (coarser levels as ome-zarr-pyramid writes them), the channels' names and
+  colours, and the file's index values (plate, well, field, ...).
+- `model::Plate`: a plate of wells and their fields, from an NGFF plate
+  (`Plate::read`, through ome-zarr-pyramid's crate, wells read in parallel) or from a
+  file (`Plate::of_file`: the images that lie in wells, grouped by plate, and split by
+  acquisition only when a field of a well was taken in several). `Plate::field` gives a
+  field as a `model::Image`, placed by its well's NGFF 0.6 scene when there is one;
+  `Plate::image_index` names a file's image for a well's field.
+- `model::Group`: the images of a well, of a bioformats2raw collection or of an NGFF 0.6
+  collection, each by its path and name (`Group::read`, `Group::image`).
+- Tests of the model on stores the tests write: NGFF 0.4 (Zarr v2), 0.5 and 0.6 images,
+  label images, an image and a plate in a zip (stored, as .ozx) read as in their folder,
+  NGFF and file plates, a bioformats2raw collection.

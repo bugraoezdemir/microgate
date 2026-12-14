@@ -28,15 +28,20 @@ categories = ["science", "multimedia::images"]
 # [patch."https://github.com/Euro-BioImaging/ome_zarr_pyramid"]
 # ome-zarr-pyramid = { path = "../../../WS-OmeZarrPyramid/ome_zarr_pyramid/core/crates/ome-zarr-pyramid" }
 [dependencies]
-# micro-reader main after 0.7.1: the merge of PR #39 (faster plate opening, the
-# third companion check, main data first in folders, stepped reads)
-micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "cb6f2d949991299051e716a5f3995883d46c29ac" }
+# micro-reader 0.7.2: the merge of PR #41 (tag v0.7.2; a thread that holds part of the
+# decoding budget no longer waits for more, so reads on a caller's thread pool do not
+# hang under a small limit)
+micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "d913f56a72541efa06d410d30b09e86d9ef8cdf3" }
 # dyna main with Out::write and Out::contiguous_mut (merge of PR #39), the commit
 # ome-zarr-pyramid's crate pins below
 dyna-zarr-arrays = { git = "https://github.com/bugraoezdemir/dyna_zarr", rev = "0092730a371b1828fc55cd05d68d490fa918c669" }
 # scene transformations (NGFF 0.6 coordinate systems and their edges): the same commit
 dyna-zarr-transforms = { git = "https://github.com/bugraoezdemir/dyna_zarr", rev = "0092730a371b1828fc55cd05d68d490fa918c669" }
-# ozp in Rust: OME-Zarr images, levels and their matrices. The merge commit of ozp's PR
-# #25 (its crate on dyna 0092730). Re-exported for programs that read OME-Zarr today;
-# microgate::open takes OME-Zarr in with MR70.
-ome-zarr-pyramid = { git = "https://github.com/Euro-BioImaging/ome_zarr_pyramid", rev = "5f1ccdd716d8488bcb160141f77559445b2cbd60" }
+# ozp in Rust: OME-Zarr images, plates, wells and groups, their levels and matrices
+# (MR70). The merge commit of ozp's PR #26 (its metadata model, on dyna 0092730);
+# microgate::model reads OME-Zarr through it.
+ome-zarr-pyramid = { git = "https://github.com/Euro-BioImaging/ome_zarr_pyramid", rev = "e49ebc4993e0098f91a15e77d42f1ef55353dd87" }
+
+[dev-dependencies]
+# the tests write small OME-Zarr stores themselves (zarr.json documents)
+serde_json = "1"

@@ -57,13 +57,6 @@ fn a_gate_with_a_budget_sets_micro_readers_limits_and_reads() {
     let dir = scratch("budget");
     let pixels: Vec<u16> = (0..64 * 48).map(|i| i as u16).collect();
 
-    // an uncompressed plane declares no read unit: the shares stay as they were
-    let plain = dir.join("plain.tif");
-    write_tiff(&plain, 64, 48, &pixels);
-    let file = gate.open(&plain).unwrap();
-    assert_eq!(microgate::largest_unit(&file).unwrap(), None);
-    assert_eq!(gate.shares().unwrap(), before);
-
     // a compressed strip is its read unit: the shares follow it, and micro-reader got them
     let packed = dir.join("packed.tif");
     write_tiff_packbits(&packed, 64, 48, &pixels);
@@ -81,6 +74,18 @@ fn a_gate_with_a_budget_sets_micro_readers_limits_and_reads() {
     write_tiff_packbits(&small, 8, 8, &pixels[..64]);
     gate.open(&small).unwrap();
     assert_eq!(gate.shares().unwrap(), after);
+
+    // an uncompressed plane declares no read unit, but its reads still decode blocks up
+    // to the stream threshold: it counts as the 16 MB assumed at the start, so the small
+    // unit before it does not hold the share down (2026-12-14: a DICOM's 1 MB unit, then
+    // a plate that needed 20 MB per thread, hung micro-glancer)
+    let plain = dir.join("plain.tif");
+    write_tiff(&plain, 64, 48, &pixels);
+    let plain_file = gate.open(&plain).unwrap();
+    assert_eq!(microgate::largest_unit(&plain_file).unwrap(), None);
+    assert_eq!(gate.shares().unwrap(), before);
+    assert_eq!(memory::limit(), before.decode);
+    assert_eq!(settings::cache_limit(), before.cache);
 
     // reading through the gate's reader (the process engine) still works
     let mut out = vec![0u8; 64 * 48 * 2];

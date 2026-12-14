@@ -1057,7 +1057,7 @@ dependencies = [
 [[package]]
 name = "micro-reader"
 version = "0.0.1"
-source = "git+https://github.com/bugraoezdemir/micro-reader?rev=cb6f2d949991299051e716a5f3995883d46c29ac#cb6f2d949991299051e716a5f3995883d46c29ac"
+source = "git+https://github.com/bugraoezdemir/micro-reader?rev=d913f56a72541efa06d410d30b09e86d9ef8cdf3#d913f56a72541efa06d410d30b09e86d9ef8cdf3"
 dependencies = [
  "micro-reader-codecs",
  "micro-reader-formats",
@@ -1067,7 +1067,7 @@ dependencies = [
 [[package]]
 name = "micro-reader-codecs"
 version = "0.0.8"
-source = "git+https://github.com/bugraoezdemir/micro-reader?rev=cb6f2d949991299051e716a5f3995883d46c29ac#cb6f2d949991299051e716a5f3995883d46c29ac"
+source = "git+https://github.com/bugraoezdemir/micro-reader?rev=d913f56a72541efa06d410d30b09e86d9ef8cdf3#d913f56a72541efa06d410d30b09e86d9ef8cdf3"
 dependencies = [
  "bzip2",
  "cc",
@@ -1088,7 +1088,7 @@ dependencies = [
 [[package]]
 name = "micro-reader-formats"
 version = "0.0.1"
-source = "git+https://github.com/bugraoezdemir/micro-reader?rev=cb6f2d949991299051e716a5f3995883d46c29ac#cb6f2d949991299051e716a5f3995883d46c29ac"
+source = "git+https://github.com/bugraoezdemir/micro-reader?rev=d913f56a72541efa06d410d30b09e86d9ef8cdf3#d913f56a72541efa06d410d30b09e86d9ef8cdf3"
 dependencies = [
  "memmap2",
  "miniz_oxide 0.8.9",
@@ -1105,6 +1105,7 @@ dependencies = [
  "dyna-zarr-transforms",
  "micro-reader",
  "ome-zarr-pyramid",
+ "serde_json",
 ]
 
 [[package]]
@@ -1272,7 +1273,7 @@ dependencies = [
 [[package]]
 name = "ome-zarr-pyramid"
 version = "0.0.1"
-source = "git+https://github.com/Euro-BioImaging/ome_zarr_pyramid?rev=5f1ccdd716d8488bcb160141f77559445b2cbd60#5f1ccdd716d8488bcb160141f77559445b2cbd60"
+source = "git+https://github.com/Euro-BioImaging/ome_zarr_pyramid?rev=e49ebc4993e0098f91a15e77d42f1ef55353dd87#e49ebc4993e0098f91a15e77d42f1ef55353dd87"
 dependencies = [
  "dyna-zarr-arrays",
  "dyna-zarr-transforms",
