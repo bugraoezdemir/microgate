@@ -137,12 +137,52 @@ impl Gate {
         }
         Ok(file)
     }
+
+    /// Open whatever `path` holds as microgate's model ([`model::Dataset`]): an NGFF
+    /// plate, an OME-Zarr well or collection, an OME-Zarr image (a folder, or a `.zip` /
+    /// `.ozx`), or a file in one of the microscopes' own formats (opened with `options`,
+    /// which only files use). The images open when asked for ([`model::Dataset::image`]).
+    pub fn open_dataset(
+        &self,
+        path: impl AsRef<Path>,
+        options: OpenOptions,
+    ) -> Result<model::Dataset> {
+        let path = path.as_ref();
+        if model::is_original(path) {
+            let file = Arc::new(self.open_with(path, options)?);
+            let plates = model::Plate::of_file(&file);
+            return Ok(model::Dataset::File { file, plates });
+        }
+        if !path.exists() && !path.ancestors().any(|a| a.is_file()) {
+            return Err(Error::new(
+                ErrorKind::NotFound,
+                format!("{}: no such file or folder", path.display()),
+            ));
+        }
+        let location = ozp::Location::of(path);
+        if let Some(plate) = model::Plate::read(&location) {
+            return Ok(model::Dataset::Plate(plate));
+        }
+        if let Some(group) = model::Group::read(&location) {
+            return Ok(model::Dataset::Group(group));
+        }
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        model::Image::from_zarr(&location, "", &name, None).map(model::Dataset::Image)
+    }
 }
 
 /// Open `path` with a default gate (a reader with micro-reader's default cache and every
 /// CPU the process may use). See [`Gate::open`].
 pub fn open(path: impl AsRef<Path>) -> Result<File> {
     Gate::default().open(path)
+}
+
+/// Open whatever `path` holds with a default gate. See [`Gate::open_dataset`].
+pub fn open_dataset(path: impl AsRef<Path>) -> Result<model::Dataset> {
+    Gate::default().open_dataset(path, OpenOptions::default())
 }
 
 /// Whether `path` is an OME-Zarr store (a folder named `*.zarr`, or one holding

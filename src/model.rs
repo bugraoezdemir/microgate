@@ -35,6 +35,7 @@ pub enum Role {
 }
 
 /// One resolution level.
+#[derive(Clone)]
 pub struct Level {
     /// Its name: the array's path below the image (OME-Zarr), or its index ("0", "1",
     /// ...) in a file.
@@ -50,6 +51,7 @@ pub struct Level {
 }
 
 /// One image (see the module's notes).
+#[derive(Clone)]
 pub struct Image {
     /// Its name: the name it was opened with (OME-Zarr), or micro-reader's image name.
     pub name: String,
@@ -533,6 +535,114 @@ impl Plate {
     pub fn field_count(&self) -> usize {
         self.wells.iter().map(|w| w.fields.len()).max().unwrap_or(0)
     }
+
+    /// The (well, field) of the `k`-th field, counting well by well.
+    pub fn well_field(&self, k: usize) -> Option<(usize, usize)> {
+        let mut k = k;
+        for (w, well) in self.wells.iter().enumerate() {
+            if k < well.fields.len() {
+                return Some((w, k));
+            }
+            k -= well.fields.len();
+        }
+        None
+    }
+
+    /// The name [`Plate::field`] gives field `field` of well `well`, without opening it.
+    pub fn field_name(&self, well: usize, field: usize) -> Option<String> {
+        let w = self.wells.get(well)?;
+        let f = w.fields.get(field)?;
+        Some(match &self.source {
+            PlateSource::Zarr(_) => format!("{} field {}", w.name, f.path),
+            PlateSource::File(file, at) => file.images()[at[well][field]].name.clone(),
+        })
+    }
+}
+
+/// What a path holds, as microgate's model sees it: the one open for every caller (the
+/// Python binding, a viewer), so each tells a store from a file the same way.
+pub enum Dataset {
+    /// One OME-Zarr image (a folder, or a `.zip` / `.ozx` holding the image).
+    Image(Image),
+    /// An NGFF plate.
+    Plate(Plate),
+    /// An OME-Zarr well or collection (bioformats2raw, NGFF 0.6), with its members.
+    Group(Group),
+    /// A file in one of the microscopes' own formats, opened through micro-reader: its
+    /// images by [`Image::from_file`], and the plates it describes ([`Plate::of_file`]).
+    File { file: Arc<File>, plates: Vec<Plate> },
+}
+
+impl Dataset {
+    /// The number of images, in the order [`Dataset::image`] gives them: one for an
+    /// image, a group's members, a plate's fields well by well, a file's images (its
+    /// attachments and the images on its plates included).
+    pub fn len(&self) -> usize {
+        match self {
+            Dataset::Image(_) => 1,
+            Dataset::Plate(p) => p.wells.iter().map(|w| w.fields.len()).sum(),
+            Dataset::Group(g) => g.members.len(),
+            Dataset::File { file, .. } => file.images().len(),
+        }
+    }
+
+    /// Whether it holds no image.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Image `k`'s name, without opening it.
+    pub fn name(&self, k: usize) -> Option<String> {
+        match self {
+            Dataset::Image(im) => (k == 0).then(|| im.name.clone()),
+            Dataset::Plate(p) => {
+                let (w, f) = p.well_field(k)?;
+                p.field_name(w, f)
+            }
+            Dataset::Group(g) => g.members.get(k).map(|(_, name)| name.clone()),
+            Dataset::File { file, .. } => file.images().get(k).map(|i| i.name.clone()),
+        }
+    }
+
+    /// Image `k` (see [`Dataset::len`] for the order). A file's image micro-reader cannot
+    /// read yet is refused, with why.
+    pub fn image(&self, k: usize) -> Result<Image> {
+        let out_of = || {
+            err(
+                ErrorKind::Argument,
+                format!("image {k} of {} images", self.len()),
+            )
+        };
+        match self {
+            Dataset::Image(im) if k == 0 => Ok(im.clone()),
+            Dataset::Image(_) => Err(out_of()),
+            Dataset::Plate(p) => {
+                let (w, f) = p.well_field(k).ok_or_else(out_of)?;
+                p.field(w, f, p.well_scene(w).as_ref())
+            }
+            Dataset::Group(g) => g.image(k),
+            Dataset::File { file, .. } => Image::from_file(file, k),
+        }
+    }
+
+    /// The plates it holds: an NGFF plate, or those a file describes.
+    pub fn plates(&self) -> Vec<&Plate> {
+        match self {
+            Dataset::Plate(p) => vec![p],
+            Dataset::File { plates, .. } => plates.iter().collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+/// Whether `path` is a file (or folder) in one of the microscopes' own formats rather than
+/// an OME-Zarr store: not a `.zip` / `.ozx`, and not a folder holding OME-Zarr metadata.
+pub fn is_original(path: &std::path::Path) -> bool {
+    let zipped = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("zip") || e.eq_ignore_ascii_case("ozx"));
+    !zipped && path.exists() && !crate::is_ome_zarr(path)
 }
 
 /// Images of an OME-Zarr group that belong together: a well's fields ("field 0", ...)
