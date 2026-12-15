@@ -849,6 +849,36 @@ impl Level {
         self.im.levels[self.l].unit.clone()
     }
 
+    /// How an OME-Zarr level is stored, read again from the store each time: a dict of
+    /// zarr_format (2 or 3), chunks (what is decoded at once: a shard's inner chunk, else
+    /// the chunk), shards (the shard's shape, or None without sharding) and metadata
+    /// (the array's metadata as stored, as a dict). None for a file's level.
+    #[getter]
+    fn storage<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyDict>>> {
+        let im = &self.im;
+        let l = self.l;
+        let Some(st) = py.detach(|| im.storage(l)) else {
+            return Ok(None);
+        };
+        let st = st.map_err(fail)?;
+        let metadata: Value = serde_json::from_str(&st.metadata)
+            .map_err(|e| MicrogateError::new_err(format!("the array's metadata: {e}")))?;
+        let d = PyDict::new(py);
+        d.set_item("zarr_format", st.zarr_format)?;
+        match &st.inner {
+            Some(inner) => {
+                d.set_item("chunks", PyTuple::new(py, inner)?)?;
+                d.set_item("shards", PyTuple::new(py, &st.chunks)?)?;
+            }
+            None => {
+                d.set_item("chunks", PyTuple::new(py, &st.chunks)?)?;
+                d.set_item("shards", py.None())?;
+            }
+        }
+        d.set_item("metadata", json_to_py(py, &metadata)?)?;
+        Ok(Some(d))
+    }
+
     /// Array index to world coordinates as an affine: ``ndim`` rows of ``ndim + 1``, the
     /// last column the translation.
     #[getter]

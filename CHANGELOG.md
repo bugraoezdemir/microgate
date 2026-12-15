@@ -91,3 +91,13 @@
   given with micro-reader's Python (files) and ome-zarr-pyramid's Python (stores).
 - CI: the binding's fmt, clippy and one-dyna check, and its wheel built and tested on
   Linux, macOS and Windows with Python 3.11 and 3.14.
+- `Image::storage(level)` and `model::Storage` (Workplan MG5): how an OME-Zarr level is
+  stored, as the store keeps it: its Zarr format, its chunk grid (the shard when it is
+  sharded), the inner chunk when it is sharded, and the array's metadata as stored (its
+  codecs or compressor included). A file's levels have none. In the binding,
+  `Level.storage` gives `zarr_format`, `chunks` (the chunk read and written, the inner
+  one when sharded), `shards` (or `None`) and `metadata` (a dict), as zarr-python names
+  them, so eubi's Inspect page shows chunks, shards and compression without zarr-python.
+- `open_dataset` opens a zip whose store is the one folder inside it (`X.ome.zarr/` in
+  `X.ome.zarr.zip`, as zipping a store's folder makes it), not only a zip whose root is
+  the store. Files beside that folder at the zip's root are ignored.

@@ -1110,6 +1110,8 @@ dependencies = [
  "dyna-zarr-transforms",
  "micro-reader",
  "ome-zarr-pyramid",
+ "zarrs",
+ "zarrs_zip",
 ]
 
 [[package]]

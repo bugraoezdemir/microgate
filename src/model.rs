@@ -50,6 +50,21 @@ pub struct Level {
     pub unit: Option<Vec<u64>>,
 }
 
+/// How an OME-Zarr level is stored ([`Image::storage`]): what eubi's Inspect page shows
+/// beside the level's shape.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Storage {
+    /// 2 or 3.
+    pub zarr_format: u8,
+    /// The chunk grid's shape: with sharding, the shard.
+    pub chunks: Vec<u64>,
+    /// The inner chunk of a sharding codec; None without sharding.
+    pub inner: Option<Vec<u64>>,
+    /// The array's metadata as stored (JSON text): Zarr v3's `zarr.json` (codecs, chunk
+    /// grid, fill value) or v2's `.zarray` (compressor, filters).
+    pub metadata: String,
+}
+
 /// One image (see the module's notes).
 #[derive(Clone)]
 pub struct Image {
@@ -298,6 +313,29 @@ impl Image {
     /// The axes' names.
     pub fn axis_names(&self) -> Vec<String> {
         self.axes.iter().map(|a| a.name.clone()).collect()
+    }
+
+    /// How level `level` is stored: its array's metadata read again from the store
+    /// (OME-Zarr only; None for a file's levels or a level out of range).
+    pub fn storage(&self, level: usize) -> Option<Result<Storage>> {
+        let loc = self.location.as_ref()?.child(&self.levels.get(level)?.path);
+        Some((|| {
+            let array = loc.open_array().map_err(ome)?;
+            let chunks = array.chunks().to_vec();
+            let metadata = array.metadata_json();
+            // the level's decode unit is the sharding codec's inner chunk when there is one
+            let sharded = metadata.contains("\"sharding_indexed\"");
+            Ok(Storage {
+                zarr_format: array.zarr_format(),
+                inner: if sharded {
+                    self.levels[level].unit.clone()
+                } else {
+                    None
+                },
+                chunks,
+                metadata,
+            })
+        })())
     }
 
     /// Per axis, its unit where the image gives one.
