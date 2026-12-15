@@ -41,11 +41,24 @@ def regions(shape, whole_bytes, itemsize):
 
 def same_pixels(ours, theirs, shape, itemsize, whole):
     """Each region of `ours` (a microgate level) against `theirs(key)`; the regions that
-    differ."""
+    differ. A region both refuse (a damaged file) is the same answer; one only one side
+    refuses is a difference."""
     bad = []
     for key in regions(shape, whole, itemsize):
-        a = ours[key]
-        b = np.asarray(theirs(key))
+        try:
+            a = ours[key]
+        except Exception as e:
+            try:
+                theirs(key)
+            except Exception:
+                continue                           # both refuse
+            bad.append(f"pixels {key}: refused ({type(e).__name__}: {e}), the other reads it")
+            continue
+        try:
+            b = np.asarray(theirs(key))
+        except Exception as e:
+            bad.append(f"pixels {key}: read, the other refuses ({type(e).__name__}: {e})")
+            continue
         if a.shape != b.shape or a.dtype != b.dtype or not np.array_equal(a, b, equal_nan=True):
             bad.append(f"pixels {key}: {a.shape} {a.dtype} vs {b.shape} {b.dtype}")
     return bad
