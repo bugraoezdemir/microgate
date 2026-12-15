@@ -8,7 +8,7 @@ gate to three libraries and adds no reader of its own:
 | [micro-reader](https://github.com/bugraoezdemir/micro-reader) | reads the microscopes' own formats: CZI, ND2, LIF, OME-TIFF, the slide scanners, the HCS plates and more | `micro-reader` | `micro-reader` |
 | [ome-zarr-pyramid](https://github.com/Euro-BioImaging/ome_zarr_pyramid) | reads and writes OME-Zarr | `ome-zarr-pyramid` | `ome-zarr-pyramid` |
 | [dyna-zarr](https://github.com/bugraoezdemir/dyna_zarr) | arrays, and the engine that reads, transforms and writes them | `dyna-zarr-arrays` and others | `dyna-zarr` |
-| **microgate** | one `open` for all of them; later, conversion to OME-Zarr | `microgate` | none yet |
+| **microgate** | one `open` for all of them; later, conversion to OME-Zarr | `microgate` | `microgate-rs` (not released yet) |
 
 Programs depend on microgate alone, not on the three libraries, so one set of versions
 travels together. The first user is [micro-glancer](https://github.com/bugraoezdemir/micro-glancer),
@@ -38,10 +38,18 @@ image). An OME-Zarr image keeps everything NGFF stores, NGFF 0.6 coordinate syst
 included; a file's image is placed from its pixel sizes and position, as its converted
 OME-Zarr would be.
 
+`Gate::open_dataset` opens whatever a path holds as that model (`model::Dataset`): an
+OME-Zarr image, plate, well or collection, or a file in one of the microscopes' own
+formats with the plates it describes.
+
+The Python binding `microgate-rs` (in [`python/`](python/README.md), module
+`microgate_rs`) shows the same model in Python and reads regions into NumPy, all in
+Rust.
+
 Not yet:
 
-- OME-Zarr through `microgate::open`. It refuses an OME-Zarr store with a message that
-  names ome-zarr-pyramid; read one with `microgate::model` or `microgate::ozp` until then.
+- OME-Zarr through `microgate::open`, which returns a micro-reader file: it refuses an
+  OME-Zarr store with a message that names ome-zarr-pyramid. Use `Gate::open_dataset`.
 - Writing OME-Zarr and converting.
 - A writer's share of the memory budget (with writing).
 - A release on crates.io. Depend on it by git commit for now.
@@ -80,6 +88,16 @@ Files opened through one `microgate::Gate` share its reader's cache and threads.
 
 ```
 cargo test --locked
+```
+
+The Python binding, into a virtual environment (with `maturin`, `numpy`, `pytest` and
+`tifffile` installed in it):
+
+```
+cd python
+maturin develop --release
+python -m pytest tests
+python tests/parity.py PATH ...      # against micro-reader's and ome-zarr-pyramid's Python
 ```
 
 ## Licence

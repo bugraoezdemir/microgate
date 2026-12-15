@@ -67,3 +67,27 @@
 - Tests of the model on stores the tests write: NGFF 0.4 (Zarr v2), 0.5 and 0.6 images,
   label images, an image and a plate in a zip (stored, as .ozx) read as in their folder,
   NGFF and file plates, a bioformats2raw collection.
+- `Gate::open_dataset(path, options)` and `microgate::open_dataset(path)`: whatever a
+  path holds as `model::Dataset`, the one open every caller shares. An NGFF plate, an
+  OME-Zarr well or collection, an OME-Zarr image (a folder, or a `.zip` / `.ozx`), or a
+  file in one of the microscopes' own formats with the plates it describes. Its images
+  open when asked for (`Dataset::image(k)`: a group's members, a plate's fields well by
+  well, a file's images), and `Dataset::name(k)` names them without opening them.
+  `model::is_original` tells a microscope's file from an OME-Zarr store.
+  `Plate::well_field` and `Plate::field_name` give a plate's k-th field and its name;
+  `model::Image` and `model::Level` are `Clone`.
+- **The Python binding `microgate-rs`** (module `microgate_rs`, in `python/`; Workplan
+  MG3, decisions MG-1 = b and MG-3 = b): `microgate_rs.open(path)` and
+  `Gate(memory, threads).open(path)` give a `Dataset` (a sequence of images, and its
+  plates) with the model built by Rust: images with named axes (kinds, units), levels
+  with shapes, matrices, scales and translations, channels with labels, colours and
+  windows, a role; plates with their wells and fields. Reads index like NumPy (integers,
+  slices with steps, `...`; `image.read(z=3)` by axis name; `numpy.asarray(level)`) and
+  fill a NumPy array the binding allocates, without Python's lock. A dataset builds each
+  of its images once and keeps it, for `dataset[k]` and `plate.field(...)` alike (a CZI
+  image's metadata takes 7 ms to parse; asked for again it costs 0.2 µs). One abi3 wheel per
+  platform for Python 3.11 and later. Tests on stores and files they write
+  (`python/tests`), and `python/tests/parity.py`, which compares every image of the paths
+  given with micro-reader's Python (files) and ome-zarr-pyramid's Python (stores).
+- CI: the binding's fmt, clippy and one-dyna check, and its wheel built and tested on
+  Linux, macOS and Windows with Python 3.11 and 3.14.

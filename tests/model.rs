@@ -419,3 +419,76 @@ fn a_plate_in_a_zip_reads_as_in_its_folder() {
     assert_eq!(u16s(&got), vec![20; 4]);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn open_dataset_tells_an_image_a_plate_a_group_and_a_file_apart() {
+    use common::{plate_xml, write_ome_tiff};
+    use microgate::model::Dataset;
+    use microgate::{Gate, OpenOptions};
+    let dir = scratch("model-open-dataset");
+    let gate = Gate::default();
+    let open = |p: &std::path::Path| gate.open_dataset(p, OpenOptions::default()).unwrap();
+
+    // an OME-Zarr image, in a folder and in a zip: one image named by the path
+    let image = dir.join("two.zarr");
+    two_levels(&image);
+    let zip = dir.join("two.ozx");
+    write_stored_zip(&image, &zip);
+    for (path, name) in [(&image, "two.zarr"), (&zip, "two.ozx")] {
+        let ds = open(path);
+        assert!(matches!(ds, Dataset::Image(_)));
+        assert_eq!((ds.len(), ds.name(0).as_deref()), (1, Some(name)));
+        let im = ds.image(0).unwrap();
+        assert_eq!((im.name.as_str(), im.levels.len()), (name, 2));
+        assert!(ds.image(1).is_err() && ds.plates().is_empty());
+    }
+
+    // an NGFF plate: its fields well by well, named before they open
+    let plate = dir.join("plate.zarr");
+    ngff_plate(&plate);
+    let ds = open(&plate);
+    assert!(matches!(ds, Dataset::Plate(_)));
+    let names: Vec<String> = (0..ds.len()).map(|k| ds.name(k).unwrap()).collect();
+    assert_eq!(names, ["A1 field 0", "A1 field 1", "A2 field 0"]);
+    let im = ds.image(2).unwrap();
+    assert_eq!(im.name, names[2]);
+    let got = arrays::read(im.levels[0].array.as_ref(), &[0, 0], &[2, 2], 1).unwrap();
+    assert_eq!(u16s(&got), vec![20; 4]);
+    assert_eq!(ds.plates().len(), 1);
+    assert!(ds.image(3).is_err() && ds.name(3).is_none());
+
+    // one of its wells: a group of its fields
+    let ds = open(&plate.join("A/1"));
+    assert!(matches!(ds, Dataset::Group(_)));
+    assert_eq!((ds.len(), ds.name(1).as_deref()), (2, Some("field 1")));
+
+    // a file with a plate: its images, and the plate they make
+    let tif = dir.join("plate.ome.tif");
+    write_ome_tiff(&tif, 4, 4, 4, &plate_xml(2, 2, |_, _| 0));
+    let ds = open(&tif);
+    assert!(matches!(ds, Dataset::File { .. }));
+    assert_eq!((ds.len(), ds.plates().len()), (4, 1));
+    let p = ds.plates()[0];
+    let k = p.image_index(1, 1).unwrap();
+    assert_eq!(p.field_name(1, 1), ds.name(k));
+    assert_eq!(p.well_field(3), Some((1, 1)));
+    let got = arrays::read(
+        ds.image(k).unwrap().levels[0].array.as_ref(),
+        &[0; 5],
+        &[1, 1, 1, 4, 4],
+        1,
+    )
+    .unwrap();
+    assert_eq!(u16s(&got), vec![k as u16 + 1; 16]);
+
+    // a plain TIFF: one image, no plate
+    let plain = dir.join("plain.tif");
+    write_tiff(&plain, 3, 2, &[1, 2, 3, 4, 5, 6]);
+    let ds = open(&plain);
+    assert_eq!((ds.len(), ds.plates().len()), (1, 0));
+
+    // nothing there
+    let missing = gate.open_dataset(dir.join("missing.zarr"), OpenOptions::default());
+    assert!(matches!(missing, Err(e) if e.kind == microgate::ErrorKind::NotFound));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
