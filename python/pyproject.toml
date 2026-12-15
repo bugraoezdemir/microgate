@@ -9,7 +9,11 @@ description = "microgate in Python: open every format micro-reader reads and OME
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-license-files = ["LICENSE"]
+# microgate's own licence (the repository's LICENSE; not python/LICENSE, which the sdist
+# would put at its root beside the repository's own and refuse), and
+# THIRD_PARTY_LICENSES.txt: every crate and C library the wheels link
+# (scripts/third_party_licenses.py; CI checks it is current)
+license-files = ["licenses/microgate/LICENSE", "THIRD_PARTY_LICENSES.txt"]
 authors = [{ name = "Bugra Oezdemir" }]
 keywords = ["microscopy", "ome-zarr", "image reading", "rust"]
 classifiers = [
