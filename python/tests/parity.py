@@ -9,9 +9,10 @@ every path given, its model and its pixels.
   omero channels, and the pixels of every level.
 
 Pixels: a level whose bytes are at most --whole MB is compared whole; a larger one at
-its first plane's corner and centre (512 x 512 each).
+its first plane's corner and centre (512 x 512 each). With --images N, a path with more
+than N images is compared at N of them, spread evenly from the first to the last.
 
-    python tests/parity.py PATH ... [--list FILE] [--whole 64]
+    python tests/parity.py PATH ... [--list FILE] [--whole 64] [--images N]
 
 Prints one line per image and a summary; exits 1 when anything differs.
 """
@@ -50,11 +51,20 @@ def same_pixels(ours, theirs, shape, itemsize, whole):
     return bad
 
 
+def picked(n, most):
+    """The indices of the images to compare: all `n`, or `most` of them spread evenly."""
+    if not most or n <= most:
+        return list(range(n))
+    if most == 1:
+        return [0]
+    return sorted({round(i * (n - 1) / (most - 1)) for i in range(most)})
+
+
 def close(a, b):
     return a is not None and b is not None and len(a) == len(b) and np.allclose(a, b, rtol=1e-9, atol=1e-12)
 
 
-def check_file(path, whole):
+def check_file(path, whole, most=0):
     import micro_reader
 
     ds = mg.open(path)
@@ -62,7 +72,8 @@ def check_file(path, whole):
     out = []
     if len(ds) != len(f.images):
         return [(path, "", [f"{len(ds)} images vs micro-reader's {len(f.images)}"])]
-    for k, theirs in enumerate(f.images):
+    for k in picked(len(f.images), most):
+        theirs = f.images[k]
         bad = []
         if ds.names[k] != theirs.name:
             bad.append(f"name {ds.names[k]!r} vs {theirs.name!r}")
@@ -110,12 +121,12 @@ def check_file(path, whole):
     return out
 
 
-def check_store(path, whole):
+def check_store(path, whole, most=0):
     import ome_zarr_pyramid as ozp
 
     ds = mg.open(path)
     out = []
-    for k in range(len(ds)):
+    for k in picked(len(ds), most):
         ours = ds[k]
         bad = []
         try:
@@ -169,6 +180,7 @@ def main():
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--list", help="a file of paths, one per line")
     ap.add_argument("--whole", type=float, default=64, help="MB below which a level is compared whole")
+    ap.add_argument("--images", type=int, default=0, help="compare at most this many images a path (0: all)")
     a = ap.parse_args()
     paths = list(a.paths)
     if a.list:
@@ -179,7 +191,8 @@ def main():
         t = time.perf_counter()
         try:
             ds = mg.open(p)
-            rows = check_file(p, whole) if ds.kind == "file" else check_store(p, whole)
+            check = check_file if ds.kind == "file" else check_store
+            rows = check(p, whole, a.images)
         except Exception as e:
             failed += 1
             print(f"FAIL  {p}: {type(e).__name__}: {e}", flush=True)
