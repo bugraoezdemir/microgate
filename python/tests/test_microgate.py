@@ -155,6 +155,32 @@ def test_an_ome_zarr_image_and_its_model(store):
     assert im.rendering == {"model": "color", "default_z": 0, "default_t": None}
     assert (im.system, im.edges, im.index) == (None, [], {})
     assert im.location.endswith("image.zarr")
+    st = l1.storage
+    assert (st["zarr_format"], st["chunks"], st["shards"]) == (3, (2, 3, 4), None)
+    assert st["metadata"]["codecs"] == [{"name": "bytes", "configuration": {"endian": "little"}}]
+
+
+def test_a_sharded_levels_storage(tmp_path):
+    path = tmp_path / "sharded.zarr"
+    group(path, {"multiscales": [{"axes": AXES[1:], "datasets": [
+        {"path": "0", "coordinateTransformations": [{"type": "scale", "scale": [1, 1]}]}]}]})
+    (path / "0").mkdir()
+    (path / "0" / "zarr.json").write_text(json.dumps({
+        "zarr_format": 3, "node_type": "array", "shape": [8, 8], "data_type": "uint16",
+        "chunk_grid": {"name": "regular", "configuration": {"chunk_shape": [8, 8]}},
+        "chunk_key_encoding": {"name": "default", "configuration": {"separator": "/"}},
+        "fill_value": 0,
+        "codecs": [{"name": "sharding_indexed", "configuration": {
+            "chunk_shape": [4, 4],
+            "codecs": [{"name": "bytes", "configuration": {"endian": "little"}},
+                       {"name": "zstd", "configuration": {"level": 5, "checksum": False}}],
+            "index_codecs": [{"name": "bytes", "configuration": {"endian": "little"}},
+                             {"name": "crc32c"}],
+            "index_location": "end"}}]}))
+    st = mg.open(path)[0].levels[0].storage
+    assert (st["zarr_format"], st["chunks"], st["shards"]) == (3, (4, 4), (8, 8))
+    inner = st["metadata"]["codecs"][0]["configuration"]["codecs"]
+    assert inner[1] == {"name": "zstd", "configuration": {"level": 5, "checksum": False}}
 
 
 def test_reads_index_like_numpy(store):
@@ -276,6 +302,7 @@ def test_a_tiff_through_micro_reader(tmp_path):
     assert (ds.kind, ds.format, len(ds), ds.plates) == ("file", "tiff", 1, [])
     im = ds[0]
     assert im.version == "tiff (micro-reader)"
+    assert im.levels[0].storage is None
     assert im.dtype == "uint8"
     data = im[...]
     assert data.size == stack.size

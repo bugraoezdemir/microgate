@@ -159,7 +159,7 @@ impl Gate {
                 format!("{}: no such file or folder", path.display()),
             ));
         }
-        let location = ozp::Location::of(path);
+        let location = zip_root(ozp::Location::of(path));
         if let Some(plate) = model::Plate::read(&location) {
             return Ok(model::Dataset::Plate(plate));
         }
@@ -171,6 +171,43 @@ impl Gate {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         model::Image::from_zarr(&location, "", &name, None).map(model::Dataset::Image)
+    }
+}
+
+/// A zip's store where it is: the zip's root when that is a Zarr node, else the one top
+/// folder that is (X.ome.zarr/ in X.ome.zarr.zip, as ome-zarr-pyramid's Python writes a
+/// zipped store). Any other location as it is.
+fn zip_root(location: ozp::Location) -> ozp::Location {
+    use zarrs::storage::{ListableStorageTraits, StorePrefix};
+    let ozp::Location::Zip { zip, inner } = &location else {
+        return location;
+    };
+    if !inner.is_empty() || location.attributes().is_ok() {
+        return location;
+    }
+    let tops = (|| {
+        let dir = zip.parent().filter(|p| !p.as_os_str().is_empty())?;
+        let store = zarrs::filesystem::FilesystemStore::new(dir).ok()?;
+        let key = zarrs::storage::StoreKey::new(zip.file_name()?.to_str()?).ok()?;
+        let adapter = zarrs_zip::ZipStorageAdapter::new(Arc::new(store), key).ok()?;
+        adapter.list_dir(&StorePrefix::root()).ok()
+    })();
+    let Some(tops) = tops else {
+        return location;
+    };
+    match tops.prefixes().as_slice() {
+        [one] => {
+            let candidate = ozp::Location::Zip {
+                zip: zip.clone(),
+                inner: one.as_str().trim_end_matches('/').to_string(),
+            };
+            if candidate.attributes().is_ok() {
+                candidate
+            } else {
+                location
+            }
+        }
+        _ => location,
     }
 }
 

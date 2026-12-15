@@ -1106,6 +1106,8 @@ dependencies = [
  "micro-reader",
  "ome-zarr-pyramid",
  "serde_json",
+ "zarrs",
+ "zarrs_zip",
 ]
 
 [[package]]

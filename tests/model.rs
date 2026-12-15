@@ -492,3 +492,116 @@ fn open_dataset_tells_an_image_a_plate_a_group_and_a_file_apart() {
     assert!(matches!(missing, Err(e) if e.kind == microgate::ErrorKind::NotFound));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_levels_storage_as_the_store_keeps_it() {
+    // Zarr v3, one chunk per level: no inner chunk, the codecs as stored
+    let dir = scratch("model-storage-v3");
+    two_levels(&dir);
+    let im = Image::from_zarr(&Location::Folder(dir.clone()), "", "img", None).unwrap();
+    let st = im.storage(1).unwrap().unwrap();
+    assert_eq!(
+        (st.zarr_format, st.chunks.clone(), st.inner.clone()),
+        (3, vec![2, 3], None)
+    );
+    let doc: serde_json::Value = serde_json::from_str(&st.metadata).unwrap();
+    assert_eq!(doc["codecs"][0]["name"], "bytes");
+    assert!(im.storage(2).is_none());
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    // Zarr v3 with sharding: the shard is the chunk grid, the inner chunk is decoded
+    let dir = scratch("model-storage-shard");
+    write_group(
+        &dir,
+        v(
+            json!({"multiscales": [{"axes": [{"name": "y", "type": "space"},
+                                          {"name": "x", "type": "space"}],
+            "datasets": [{"path": "0", "coordinateTransformations":
+                          [{"type": "scale", "scale": [1.0, 1.0]}]}]}]}),
+        ),
+    );
+    std::fs::create_dir_all(dir.join("0")).unwrap();
+    let array = json!({
+        "zarr_format": 3, "node_type": "array", "shape": [8, 8], "data_type": "uint16",
+        "chunk_grid": {"name": "regular", "configuration": {"chunk_shape": [8, 8]}},
+        "chunk_key_encoding": {"name": "default", "configuration": {"separator": "/"}},
+        "fill_value": 0,
+        "codecs": [{"name": "sharding_indexed", "configuration": {
+            "chunk_shape": [4, 4],
+            "codecs": [{"name": "bytes", "configuration": {"endian": "little"}},
+                       {"name": "zstd", "configuration": {"level": 5, "checksum": false}}],
+            "index_codecs": [{"name": "bytes", "configuration": {"endian": "little"}},
+                             {"name": "crc32c"}],
+            "index_location": "end"}}]
+    });
+    std::fs::write(dir.join("0").join("zarr.json"), array.to_string()).unwrap();
+    let im = Image::from_zarr(&Location::Folder(dir.clone()), "", "img", None).unwrap();
+    let st = im.storage(0).unwrap().unwrap();
+    assert_eq!(
+        (st.zarr_format, st.chunks.clone(), st.inner.clone()),
+        (3, vec![8, 8], Some(vec![4, 4]))
+    );
+    let doc: serde_json::Value = serde_json::from_str(&st.metadata).unwrap();
+    assert_eq!(
+        doc["codecs"][0]["configuration"]["codecs"][1]["name"],
+        "zstd"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    // Zarr v2: compressor and filters as stored
+    let dir = scratch("model-storage-v2");
+    write_v2_group(
+        &dir,
+        json!({"multiscales": [{"version": "0.4",
+            "axes": [{"name": "y", "type": "space"}, {"name": "x", "type": "space"}],
+            "datasets": [{"path": "0", "coordinateTransformations":
+                          [{"type": "scale", "scale": [1.0, 1.0]}]}]}]}),
+    );
+    write_v2_array_u16(&dir.join("0"), &[2, 3], &[1, 2, 3, 4, 5, 6]);
+    let im = Image::from_zarr(&Location::Folder(dir.clone()), "", "img", None).unwrap();
+    let st = im.storage(0).unwrap().unwrap();
+    assert_eq!(
+        (st.zarr_format, st.chunks.clone(), st.inner.clone()),
+        (2, vec![2, 3], None)
+    );
+    let doc: serde_json::Value = serde_json::from_str(&st.metadata).unwrap();
+    assert_eq!(doc["dtype"], "<u2");
+    assert!(doc["compressor"].is_null());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_files_levels_have_no_storage() {
+    let dir = scratch("model-storage-file");
+    let path = dir.join("a.tif");
+    write_tiff(&path, 3, 2, &[1, 2, 3, 4, 5, 6]);
+    let file = Arc::new(microgate::open(&path).unwrap());
+    let im = Image::from_file(&file, 0).unwrap();
+    assert!(im.storage(0).is_none());
+    drop((im, file));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_zip_whose_store_is_one_folder_inside_it() {
+    // X.ome.zarr/ inside X.ome.zarr.zip, as ome-zarr-pyramid's Python zips a store
+    let dir = scratch("model-zip-inner");
+    let wrap = dir.join("wrap");
+    two_levels(&wrap.join("img.ome.zarr"));
+    let zip = dir.join("img.ome.zarr.zip");
+    write_stored_zip(&wrap, &zip);
+    let gate = microgate::Gate::default();
+    let ds = gate
+        .open_dataset(&zip, microgate::OpenOptions::default())
+        .unwrap();
+    let im = ds.image(0).unwrap();
+    let folder = Image::from_zarr(
+        &Location::Folder(wrap.join("img.ome.zarr")),
+        "",
+        "img",
+        None,
+    )
+    .unwrap();
+    assert_eq!(levels_of(&im), levels_of(&folder));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
