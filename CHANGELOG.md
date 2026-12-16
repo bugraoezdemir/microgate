@@ -98,6 +98,18 @@
   `Level.storage` gives `zarr_format`, `chunks` (the chunk read and written, the inner
   one when sharded), `shards` (or `None`) and `metadata` (a dict), as zarr-python names
   them, so eubi's Inspect page shows chunks, shards and compression without zarr-python.
+- **Releases to PyPI** (`publish.yml`): publishing a GitHub release tagged with the
+  binding's version (`v0.0.1`) runs the full tests and uploads microgate-rs' wheels and
+  sdist through trusted publishing. `build-wheels.yml` builds one abi3 wheel for each of
+  Linux x86_64 and aarch64, macOS arm64 and x86_64 and Windows x64, with libjpeg-turbo's
+  SIMD (a wheel without it fails), and imports each on its platform; the Python tests
+  now run on these wheels. The wheels carry `THIRD_PARTY_LICENSES.txt` (201 crates and
+  the C libraries c-blosc, libdeflate, zlib, LZ4, OpenJPEG, Snappy, zstd, libjpeg-turbo
+  and jxrlib), written by `scripts/third_party_licenses.py`; CI checks it is current.
+  The binding's copy of the licence moved to `python/licenses/microgate/LICENSE`:
+  as `python/LICENSE`, the sdist put it at its root beside the repository's own, and
+  maturin refused to build the sdist. The Rust crate stays unpublished (pinned by git
+  commit).
 - `open_dataset` opens a zip whose store is the one folder inside it (`X.ome.zarr/` in
   `X.ome.zarr.zip`, as zipping a store's folder makes it), not only a zip whose root is
   the store. Files beside that folder at the zip's root are ignored.

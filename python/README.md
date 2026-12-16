@@ -6,6 +6,14 @@ opening, the metadata and the reads all run in Rust (microgate, with micro-reade
 ome-zarr-pyramid and dyna-zarr under it). The Python objects are built by Rust and are
 read-only.
 
+```
+pip install microgate-rs
+```
+
+One wheel per platform (Linux x86_64 and aarch64, macOS arm64 and x86_64, Windows x64)
+serves every Python from 3.11 on. The wheels hold microgate and every library under it;
+their licences are in `THIRD_PARTY_LICENSES.txt`.
+
 ```python
 import microgate_rs as mg
 
@@ -18,6 +26,7 @@ image.dims, image.shape, image.dtype    # ('c', 'z', 'y', 'x'), (2, 10, 512, 512
 image.axes[2].unit                      # 'micrometer'
 level = image.levels[1]
 level.scale, level.translation          # from the level's matrix
+level.storage                           # an OME-Zarr level's chunks, shards and codecs
 image.channels[0].label, image.channels[0].color
 
 plane = image[0, 5]                     # level 0, channel 0, plane 5: a NumPy array

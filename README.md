@@ -8,7 +8,7 @@ gate to three libraries and adds no reader of its own:
 | [micro-reader](https://github.com/bugraoezdemir/micro-reader) | reads the microscopes' own formats: CZI, ND2, LIF, OME-TIFF, the slide scanners, the HCS plates and more | `micro-reader` | `micro-reader` |
 | [ome-zarr-pyramid](https://github.com/Euro-BioImaging/ome_zarr_pyramid) | reads and writes OME-Zarr | `ome-zarr-pyramid` | `ome-zarr-pyramid` |
 | [dyna-zarr](https://github.com/bugraoezdemir/dyna_zarr) | arrays, and the engine that reads, transforms and writes them | `dyna-zarr-arrays` and others | `dyna-zarr` |
-| **microgate** | one `open` for all of them; later, conversion to OME-Zarr | `microgate` | `microgate-rs` (not released yet) |
+| **microgate** | one `open` for all of them; later, conversion to OME-Zarr | `microgate` | `microgate-rs` (on PyPI from 0.0.1) |
 
 Programs depend on microgate alone, not on the three libraries, so one set of versions
 travels together. The first user is [micro-glancer](https://github.com/bugraoezdemir/micro-glancer),
