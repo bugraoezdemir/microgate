@@ -98,5 +98,40 @@ fn a_gate_with_a_budget_sets_micro_readers_limits_and_reads() {
         .map(|c| u16::from_ne_bytes(*c))
         .collect();
     assert_eq!(got, pixels);
+
+    // a viewer keeps part of the budget: the cache gives it, micro-reader's cache limit
+    // follows, and the shares still add up to the budget
+    let granted = gate.keep(100 * MB);
+    assert_eq!(granted, 100 * MB);
+    let kept = gate.shares().unwrap();
+    assert_eq!(kept, before.keeping(100 * MB));
+    assert_eq!(kept.cache, before.cache - 100 * MB);
+    assert_eq!(settings::cache_limit(), kept.cache);
+    assert_eq!(memory::limit(), kept.decode);
+    // more than the cache has: all of it, no more
+    assert_eq!(gate.keep(usize::MAX), before.cache);
+    assert_eq!(settings::cache_limit(), 0);
+    // given back
+    assert_eq!(gate.keep(0), 0);
+    assert_eq!(gate.shares().unwrap(), before);
+    assert_eq!(settings::cache_limit(), before.cache);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn what_a_viewer_keeps_comes_from_the_cache_only() {
+    let s = Shares::of(1024 * MB, 8, None);
+    assert_eq!(s.kept, 0);
+    let k = s.keeping(200 * MB);
+    assert_eq!((k.decode, k.margin), (s.decode, s.margin));
+    assert_eq!((k.cache, k.kept), (s.cache - 200 * MB, 200 * MB));
+    assert_eq!(
+        k.decode + k.cache + k.margin + k.kept,
+        s.decode + s.cache + s.margin
+    );
+    // never more than the cache has
+    let all = s.keeping(usize::MAX);
+    assert_eq!((all.cache, all.kept), (0, s.cache));
+    // a budget with no cache share keeps nothing
+    assert_eq!(Shares::of(10 * MB, 4, Some(MB)).keeping(MB).kept, 0);
 }

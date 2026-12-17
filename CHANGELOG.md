@@ -14,6 +14,11 @@
   region is one block of it, and through a buffer otherwise. `microgate::levels` gives
   every level of an image; `microgate::array_dtype` maps micro-reader's element types to
   dyna's. A read decodes on the threads dyna passes to it (`File::read_with_threads`).
+- `Gate::keep(bytes)`: a viewer keeps part of the budget for what it keeps of what it
+  read (micro-glancer's every-8th-pixel planes of a plate's fields), taken from
+  micro-reader's cache share, so reading and keeping stay within one budget (Bugra,
+  2026-12-16). It returns what is granted: the cache gives what it has. `Shares` has a
+  new field `kept` (0 unless asked for) and `Shares::keeping(wanted)`.
 - `Gate::with_budget(bytes, threads)`: one memory budget for reading (Workplan decision
   MG-2). micro-reader's decoding gets what the files' read units need
   (`max(threads x min(unit, 16 MB), unit, micro-reader's floor)`), a margin of an eighth

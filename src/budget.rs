@@ -24,6 +24,11 @@ pub struct Shares {
     pub cache: usize,
     /// left free for the buffers of dyna's views (a slice, a downsample, a filter)
     pub margin: usize,
+    /// kept by a viewer of what it read (micro-glancer's every-8th-pixel planes of a
+    /// plate's fields), taken from the cache's share; 0 unless asked for ([`Gate::keep`])
+    ///
+    /// [`Gate::keep`]: crate::Gate::keep
+    pub kept: usize,
 }
 
 impl Shares {
@@ -46,6 +51,19 @@ impl Shares {
             decode,
             cache,
             margin,
+            kept: 0,
+        }
+    }
+
+    /// These shares with up to `wanted` bytes moved from the cache to what a viewer
+    /// keeps: the cache gives what it has, so the shares never add up to more than the
+    /// budget.
+    pub fn keeping(self, wanted: usize) -> Self {
+        let kept = wanted.min(self.cache);
+        Self {
+            cache: self.cache - kept,
+            kept,
+            ..self
         }
     }
 
@@ -64,6 +82,8 @@ pub(crate) struct Budget {
     total: usize,
     threads: usize,
     unit: Mutex<Option<usize>>,
+    /// what a viewer asked to keep ([`Shares::keeping`])
+    kept: Mutex<usize>,
 }
 
 impl Budget {
@@ -72,6 +92,7 @@ impl Budget {
             total,
             threads: threads.max(1),
             unit: Mutex::new(None),
+            kept: Mutex::new(0),
         };
         b.shares().apply();
         b
@@ -83,6 +104,16 @@ impl Budget {
             self.threads,
             *self.unit.lock().unwrap_or_else(|p| p.into_inner()),
         )
+        .keeping(*self.kept.lock().unwrap_or_else(|p| p.into_inner()))
+    }
+
+    /// Ask to keep `bytes` of the cache's share (see [`Shares::keeping`]); the budget
+    /// is shared out again. Returns what is granted now.
+    pub(crate) fn keep(&self, bytes: usize) -> usize {
+        *self.kept.lock().unwrap_or_else(|p| p.into_inner()) = bytes;
+        let shares = self.shares();
+        shares.apply();
+        shares.kept
     }
 
     /// Count `file`'s largest read unit, and share the budget out again if it is the
