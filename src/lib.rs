@@ -98,6 +98,20 @@ impl Gate {
         }
     }
 
+    /// Keep up to `bytes` of this gate's budget for what a viewer keeps of what it read
+    /// (micro-glancer's every-8th-pixel planes of a plate's fields), taken from
+    /// micro-reader's cache share, so reading and keeping stay within the budget
+    /// together (Bugra, 2026-12-16). Returns the bytes granted: the cache gives what it
+    /// has, and a later file whose read unit raises the decoding share can lower it (read
+    /// [`Gate::shares`] again). A new call replaces the earlier one; 0 gives it back. A
+    /// gate without a budget grants `bytes`: nothing bounds it here.
+    pub fn keep(&self, bytes: usize) -> usize {
+        match &self.budget {
+            Some(b) => b.keep(bytes),
+            None => bytes,
+        }
+    }
+
     /// How this gate's budget is shared out now; None for a gate without a budget.
     pub fn shares(&self) -> Option<Shares> {
         self.budget.as_ref().map(|b| b.shares())
