@@ -42,4 +42,13 @@ A `Gate` sets a memory budget for reading, shared out between micro-reader's dec
 and its cache: `mg.Gate(memory=2 << 30, threads=8).open(path)`. Without a gate,
 `mg.open` uses micro-reader's own limits.
 
-Not here yet: writing OME-Zarr and editing metadata (microgate's Workplan task MG2).
+`mg.edit` edits a stored OME-Zarr's metadata in place, an image or every field of a
+plate, with the arguments and the results of ome-zarr-pyramid's `IO().update_metadata`:
+
+```python
+mg.edit("image.ome.zarr", scales={"x": 0.1, "y": 0.1}, units={"x": "micrometer"},
+        channels={0: {"label": "DAPI", "color": "blue"}, "GFP": {"active": False}},
+        windows="auto")         # or "keep", "dtype", "data", "none"
+```
+
+Not here yet: writing whole OME-Zarr images (microgate's Workplan task MG2).

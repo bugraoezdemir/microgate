@@ -4,7 +4,8 @@
 //! The objects are built by Rust and read-only: a dataset, its images (named axes with
 //! kinds and units, levels with shapes and matrices, channels, a role), its plates and
 //! wells. A read fills a NumPy array the binding allocates, without Python's lock, on
-//! the reader's own threads. Nothing is parsed again in Python.
+//! the reader's own threads. Nothing is parsed again in Python. [`edit`] edits a stored
+//! OME-Zarr's metadata in place, by ome-zarr-pyramid's rules.
 
 use std::sync::{Arc, OnceLock};
 
@@ -266,6 +267,150 @@ fn open(
         rename,
         backend,
     )
+}
+
+// -- editing --------------------------------------------------------------------------------
+
+/// A Python value as JSON: None, bool, int, float, str, and lists, tuples and str-keyed
+/// dicts of them (NumPy's scalars too, as the numbers they hold).
+fn py_to_json(v: &Bound<'_, PyAny>) -> PyResult<Value> {
+    if v.is_none() {
+        return Ok(Value::Null);
+    }
+    if let Ok(b) = v.extract::<bool>() {
+        return Ok(Value::Bool(b));
+    }
+    if let Ok(i) = v.extract::<i64>() {
+        return Ok(Value::from(i));
+    }
+    if let Ok(u) = v.extract::<u64>() {
+        return Ok(Value::from(u));
+    }
+    if let Ok(f) = v.extract::<f64>() {
+        return serde_json::Number::from_f64(f)
+            .map(Value::Number)
+            .ok_or_else(|| PyValueError::new_err(format!("{f} is not a JSON number")));
+    }
+    if let Ok(s) = v.extract::<String>() {
+        return Ok(Value::String(s));
+    }
+    if let Ok(d) = v.extract::<Bound<'_, PyDict>>() {
+        let mut m = serde_json::Map::new();
+        for (k, x) in d.iter() {
+            let key = k
+                .extract::<String>()
+                .map_err(|_| PyTypeError::new_err(format!("a key must be a string, not {k}")))?;
+            m.insert(key, py_to_json(&x)?);
+        }
+        return Ok(Value::Object(m));
+    }
+    if let Ok(l) = v.extract::<Bound<'_, PyList>>() {
+        return l
+            .iter()
+            .map(|x| py_to_json(&x))
+            .collect::<PyResult<_>>()
+            .map(Value::Array);
+    }
+    if let Ok(t) = v.extract::<Bound<'_, PyTuple>>() {
+        return t
+            .iter()
+            .map(|x| py_to_json(&x))
+            .collect::<PyResult<_>>()
+            .map(Value::Array);
+    }
+    Err(PyTypeError::new_err(format!(
+        "{} cannot be stored in OME-Zarr's metadata",
+        v.get_type().name()?
+    )))
+}
+
+/// Edit the metadata of the OME-Zarr at ``path`` in place: an image in a local folder,
+/// or every field of a plate there. The pixels are never touched. The rules and the
+/// results are ome-zarr-pyramid's ``IO().update_metadata``:
+///
+/// - ``scales``: ``{axis: size}`` for level 0; every coarser level keeps its factor to
+///   level 0, and its translation moves with it.
+/// - ``units``: ``{axis: unit}``, a unit OME-Zarr knows for the axis' kind. A unit on
+///   the channel axis is removed by every edit.
+/// - ``channels``: ``{key: {field: value}}``, the key a channel's index (an int) or its
+///   current label (a str); a colour as a name, hex or RGB, stored as ``RRGGBB``; a
+///   window merged into the one there; a field given as None removed.
+/// - ``windows``: ``"keep"``, ``"dtype"`` (the data type's range), ``"data"`` (each
+///   channel's minimum and maximum on level 0), ``"auto"`` (its 0.1 and 99.9
+///   percentiles on the coarsest level) or ``"none"`` (removed).
+/// - ``ome_xml``: the OME-XML document to write beside the image; without it, a scale
+///   or unit edit refreshes the sizes in the one there.
+///
+/// A zip is refused, as an NGFF RFC 8 store is. Returns the notes to report, one a
+/// string. A refused edit raises ``ValueError`` and writes nothing for that image (a
+/// plate keeps the fields edited before it).
+#[pyfunction]
+#[pyo3(signature = (path, *, scales=None, units=None, channels=None, windows="keep",
+                    ome_xml=None))]
+fn edit(
+    py: Python<'_>,
+    path: std::path::PathBuf,
+    scales: Option<Bound<'_, PyDict>>,
+    units: Option<Bound<'_, PyDict>>,
+    channels: Option<Bound<'_, PyDict>>,
+    windows: &str,
+    ome_xml: Option<String>,
+) -> PyResult<Vec<String>> {
+    let mut e = microgate::Edit {
+        windows: match windows {
+            "keep" => microgate::Windows::Keep,
+            "dtype" => microgate::Windows::Dtype,
+            "data" => microgate::Windows::Data,
+            "auto" => microgate::Windows::Auto,
+            "none" => microgate::Windows::Remove,
+            other => {
+                return Err(PyValueError::new_err(format!(
+                    "windows={other:?}: keep, dtype, data, auto or none"
+                )))
+            }
+        },
+        ..microgate::Edit::default()
+    };
+    if let Some(xml) = ome_xml {
+        e.ome_xml = microgate::OmeXml::Write(xml);
+    }
+    for (axis, size) in scales.iter().flat_map(|d| d.iter()) {
+        let size = size
+            .extract::<f64>()
+            .map_err(|_| PyTypeError::new_err(format!("scales[{axis}]: a number, not {size}")))?;
+        e.scales.push((axis.extract::<String>()?, size));
+    }
+    for (axis, unit) in units.iter().flat_map(|d| d.iter()) {
+        let unit = unit.extract::<String>().map_err(|_| {
+            PyTypeError::new_err(format!("units[{axis}]: a unit's name, not {unit}"))
+        })?;
+        e.units.push((axis.extract::<String>()?, unit));
+    }
+    for (k, fields) in channels.iter().flat_map(|d| d.iter()) {
+        let key = if k.extract::<bool>().is_ok() {
+            None
+        } else if let Ok(i) = k.extract::<usize>() {
+            Some(microgate::ChannelKey::Index(i))
+        } else if let Ok(s) = k.extract::<String>() {
+            Some(microgate::ChannelKey::Label(s))
+        } else {
+            None
+        };
+        let key = key.ok_or_else(|| {
+            PyTypeError::new_err(format!(
+                "channels: a key is a channel's index (int) or label (str), not {k}"
+            ))
+        })?;
+        let Value::Object(fields) = py_to_json(&fields)? else {
+            return Err(PyTypeError::new_err(format!(
+                "channels[{k}]: a dict of fields is needed"
+            )));
+        };
+        e.channels.push((key, fields));
+    }
+    py.detach(|| microgate::edit(&path, &e))
+        .map(|done| done.into_iter().flat_map(|d| d.warnings).collect())
+        .map_err(fail)
 }
 
 // -- the dataset ----------------------------------------------------------------------------
@@ -1197,6 +1342,7 @@ fn microgate_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add("MicrogateError", m.py().get_type::<MicrogateError>())?;
     m.add_function(wrap_pyfunction!(open, m)?)?;
+    m.add_function(wrap_pyfunction!(edit, m)?)?;
     m.add_class::<Gate>()?;
     m.add_class::<Dataset>()?;
     m.add_class::<Image>()?;

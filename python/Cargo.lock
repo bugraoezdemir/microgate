@@ -1116,7 +1116,7 @@ dependencies = [
 
 [[package]]
 name = "microgate-rs"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "microgate",
  "pyo3",
@@ -1288,7 +1288,7 @@ dependencies = [
 [[package]]
 name = "ome-zarr-pyramid"
 version = "0.0.1"
-source = "git+https://github.com/Euro-BioImaging/ome_zarr_pyramid?rev=e49ebc4993e0098f91a15e77d42f1ef55353dd87#e49ebc4993e0098f91a15e77d42f1ef55353dd87"
+source = "git+https://github.com/Euro-BioImaging/ome_zarr_pyramid?rev=5e442f527113c0861b55f4e27a8a24f1605bc27f#5e442f527113c0861b55f4e27a8a24f1605bc27f"
 dependencies = [
  "dyna-zarr-arrays",
  "dyna-zarr-transforms",

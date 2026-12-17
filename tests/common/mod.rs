@@ -12,6 +12,7 @@ pub fn scratch(name: &str) -> PathBuf {
 
 /// A baseline little-endian TIFF: one uint16 plane of `width` x `height`, uncompressed,
 /// one strip.
+#[allow(dead_code)] // not every test program uses it
 pub fn write_tiff(path: &Path, width: u16, height: u16, pixels: &[u16]) {
     write(path, width, height, pixels, false);
 }
