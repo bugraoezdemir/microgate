@@ -118,3 +118,22 @@
 - `open_dataset` opens a zip whose store is the one folder inside it (`X.ome.zarr/` in
   `X.ome.zarr.zip`, as zipping a store's folder makes it), not only a zip whose root is
   the store. Files beside that folder at the zip's root are ignored.
+- **Metadata edits** (Workplan MG2): `microgate::edit(path, &Edit)` edits a stored
+  OME-Zarr's metadata in place, an image in a local folder or every field of a plate
+  there, by ome-zarr-pyramid's rules (its crate's `edit` module, which ozp's CI compares
+  with its Python `IO().update_metadata` on NGFF 0.4, 0.5 and 0.6 images and plates):
+  pixel sizes (coarser levels keep their factor, and their translations move with it),
+  units (a unit on the channel axis removed), channels by index or label (colours
+  stored as `RRGGBB`, windows merged, a field given as null removed), display windows
+  (kept, the data type's range, removed, or measured from the pixels: `Data`, each
+  channel's minimum and maximum on level 0; `Auto`, its 0.1 and 99.9 percentiles on the
+  coarsest level as NumPy computes them) and the OME-XML beside the image (its sizes
+  refreshed, or a document written). A zip is refused; a refused edit writes nothing
+  for that image. `Edit`, `Edited`, `ChannelKey`, `Windows` and `OmeXml` are
+  re-exported. The ozp pin moves to the merge of ozp's PR #27 (5e442f5), which adds
+  the edits.
+- In the binding (microgate-rs 0.0.2): `microgate_rs.edit(path, *, scales, units,
+  channels, windows, ome_xml)` with the arguments ome-zarr-pyramid's Python
+  `update_metadata` takes (a channel's key an int index or a str label). It returns the
+  notes to report, releases Python's lock while it works, and raises `ValueError` for a
+  refused edit, `TypeError` for a value metadata cannot hold.

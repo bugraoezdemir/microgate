@@ -42,15 +42,19 @@ OME-Zarr would be.
 OME-Zarr image, plate, well or collection, or a file in one of the microscopes' own
 formats with the plates it describes.
 
+`microgate::edit` edits a stored OME-Zarr's metadata in place (pixel sizes, units,
+channels, display windows, the OME-XML beside it), an image or every field of a plate,
+by ome-zarr-pyramid's rules.
+
 The Python binding `microgate-rs` (in [`python/`](python/README.md), module
-`microgate_rs`) shows the same model in Python and reads regions into NumPy, all in
-Rust.
+`microgate_rs`) shows the same model in Python, reads regions into NumPy and edits
+metadata, all in Rust.
 
 Not yet:
 
 - OME-Zarr through `microgate::open`, which returns a micro-reader file: it refuses an
   OME-Zarr store with a message that names ome-zarr-pyramid. Use `Gate::open_dataset`.
-- Writing OME-Zarr and converting.
+- Writing whole OME-Zarr images and converting.
 - A writer's share of the memory budget (with writing).
 - A release on crates.io. Depend on it by git commit for now.
 

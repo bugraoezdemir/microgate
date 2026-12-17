@@ -38,9 +38,9 @@ dyna-zarr-arrays = { git = "https://github.com/bugraoezdemir/dyna_zarr", rev = "
 # scene transformations (NGFF 0.6 coordinate systems and their edges): the same commit
 dyna-zarr-transforms = { git = "https://github.com/bugraoezdemir/dyna_zarr", rev = "0092730a371b1828fc55cd05d68d490fa918c669" }
 # ozp in Rust: OME-Zarr images, plates, wells and groups, their levels and matrices
-# (MR70). The merge commit of ozp's PR #26 (its metadata model, on dyna 0092730);
-# microgate::model reads OME-Zarr through it.
-ome-zarr-pyramid = { git = "https://github.com/Euro-BioImaging/ome_zarr_pyramid", rev = "e49ebc4993e0098f91a15e77d42f1ef55353dd87" }
+# (MR70), and its metadata edits (MG2): the merge commit of ozp's PR #27 (on dyna
+# 0092730). microgate::model reads OME-Zarr through it, microgate::edit edits it.
+ome-zarr-pyramid = { git = "https://github.com/Euro-BioImaging/ome_zarr_pyramid", rev = "5e442f527113c0861b55f4e27a8a24f1605bc27f" }
 # a zipped store whose root is one folder inside the zip (X.ome.zarr/ in X.ome.zarr.zip,
 # as ome-zarr-pyramid's Python writes it): its top folders listed. The versions
 # ome-zarr-pyramid's crate uses, so nothing new is built.

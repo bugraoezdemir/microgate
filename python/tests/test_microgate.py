@@ -341,3 +341,72 @@ def test_missing_paths_and_gates(tmp_path, store):
     with pytest.raises(ValueError):
         mg.Gate(threads=0)
     assert issubclass(mg.MicrogateError, Exception)
+
+
+# -- editing a store's metadata ----------------------------------------------------------------
+
+
+def ome_of(path: Path) -> dict:
+    return json.loads((path / "zarr.json").read_text())["attributes"]["ome"]
+
+
+def test_edit_an_images_sizes_units_and_channels(store):
+    notes = mg.edit(store, scales={"x": 0.1}, units={"y": "nanometer"},
+                    channels={0: {"label": "Hoechst"},
+                              "GFP": {"color": "magenta", "window": {"start": 5, "end": 50}}})
+    assert notes == []
+    ome = ome_of(store)
+    ds = ome["multiscales"][0]["datasets"]
+    assert ds[0]["coordinateTransformations"][0]["scale"] == [1, 0.5, 0.1]
+    # level 1 keeps its factor 2, and its translation moves with the size
+    assert ds[1]["coordinateTransformations"][0]["scale"] == [1, 1.0, 0.2]
+    assert ds[1]["coordinateTransformations"][1]["translation"] == pytest.approx([0, 0.25, 0.05])
+    assert ome["multiscales"][0]["axes"][1]["unit"] == "nanometer"
+    dapi, gfp = ome["omero"]["channels"]
+    assert dapi["label"] == "Hoechst" and dapi["color"] == "0000FF"
+    assert gfp["color"] == "FF00FF" and gfp["window"] == {"start": 5, "end": 50}
+    # the model reads the edit back
+    image = mg.open(store)[0]
+    assert [c.label for c in image.channels] == ["Hoechst", "GFP"]
+    assert image.levels[0].scale == pytest.approx((1, 0.5, 0.1))
+
+
+@pytest.mark.parametrize("windows, dapi, gfp", [
+    ("data", (0, 57), (1000, 1057)),          # level 0's minimum and maximum
+    ("dtype", (0, 65535), (0, 65535)),
+])
+def test_edit_windows(store, windows, dapi, gfp):
+    mg.edit(store, windows=windows)
+    found = [(c["window"]["start"], c["window"]["end"])
+             for c in ome_of(store)["omero"]["channels"]]
+    assert found == [dapi, gfp]
+    mg.edit(store, windows="none")
+    assert all("window" not in c for c in ome_of(store)["omero"]["channels"])
+
+
+def test_edit_every_field_of_a_plate(tmp_path):
+    path = tmp_path / "plate.zarr"
+    plate_store(path)
+    mg.edit(path, scales={"y": 2.0})
+    for field in ("A/1/0", "A/1/1", "A/2/0"):
+        ds = ome_of(path / field)["multiscales"][0]["datasets"][0]
+        assert ds["coordinateTransformations"][0]["scale"] == [2.0, 1], field
+
+
+def test_a_refused_edit_writes_nothing(store, tmp_path):
+    before = (store / "zarr.json").read_text()
+    with pytest.raises(ValueError, match="furlong"):
+        mg.edit(store, units={"x": "furlong"})
+    with pytest.raises(ValueError, match="keep, dtype, data, auto or none"):
+        mg.edit(store, windows="minmax")
+    with pytest.raises(TypeError, match="index"):
+        mg.edit(store, channels={1.5: {"label": "x"}})
+    with pytest.raises(TypeError, match="cannot be stored"):
+        mg.edit(store, channels={0: {"label": object()}})
+    assert (store / "zarr.json").read_text() == before
+    zipped = tmp_path / "image.ozx"
+    stored_zip(store, zipped)
+    with pytest.raises(ValueError):
+        mg.edit(zipped, scales={"x": 1.0})
+    with pytest.raises(FileNotFoundError):
+        mg.edit(tmp_path / "none.zarr", scales={"x": 1.0})

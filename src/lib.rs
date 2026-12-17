@@ -24,7 +24,8 @@
 //! micro-reader's reader crate, and refuses an OME-Zarr store with a message that says
 //! how to read it today. [`ImageSource`] gives one level of an opened image as a
 //! dyna-zarr [`Source`](arrays::Source), so dyna's views and engine read it, and
-//! [`levels`] gives every level of an image that way. OME-Zarr and writing follow.
+//! [`levels`] gives every level of an image that way. [`edit`] edits a stored OME-Zarr's
+//! metadata in place. Writing whole images follows.
 //!
 //! ```no_run
 //! use std::sync::Arc;
@@ -60,6 +61,9 @@ pub use ome_zarr_pyramid as ozp;
 pub use micro_reader::{
     DType, Error, ErrorKind, File, ImageInfo, LevelInfo, OpenOptions, Reader, Result,
 };
+/// An edit of a stored OME-Zarr's metadata, for [`edit`]: ome-zarr-pyramid's own types,
+/// so its rules (the same results as its Python `IO().update_metadata`) are the ones used.
+pub use ome_zarr_pyramid::edit::{ChannelKey, Edit, Edited, OmeXml, Windows};
 
 /// The gate: opens files with one [`Reader`], so the files it opens share that reader's
 /// cache of decoded data and its thread count.
@@ -234,6 +238,26 @@ pub fn open(path: impl AsRef<Path>) -> Result<File> {
 /// Open whatever `path` holds with a default gate. See [`Gate::open_dataset`].
 pub fn open_dataset(path: impl AsRef<Path>) -> Result<model::Dataset> {
     Gate::default().open_dataset(path, OpenOptions::default())
+}
+
+/// Edit the metadata of the OME-Zarr at `path` in place: an image in a local folder, or
+/// every field of a plate there (in the plate's order of wells and each well's order of
+/// fields, stopping at the first that fails). The pixels are never touched. The rules are
+/// ome-zarr-pyramid's (`ozp::edit`): pixel sizes (coarser levels and their translations
+/// follow), units, channels, display windows (kept, the data type's range, removed, or
+/// measured from the pixels) and the OME-XML beside the image. A zip cannot be edited in
+/// place and is refused, as an NGFF RFC 8 store is. Returns what each image's edit did.
+/// A refused edit is an [`ErrorKind::Argument`] error.
+pub fn edit(path: impl AsRef<Path>, edit: &Edit) -> Result<Vec<Edited>> {
+    let path = path.as_ref();
+    if !path.exists() && !path.ancestors().any(|a| a.is_file()) {
+        return Err(Error::new(
+            ErrorKind::NotFound,
+            format!("{}: no such file or folder", path.display()),
+        ));
+    }
+    ozp::edit::edit_store(&ozp::Location::of(path), edit)
+        .map_err(|e| Error::new(ErrorKind::Argument, e.message))
 }
 
 /// Whether `path` is an OME-Zarr store (a folder named `*.zarr`, or one holding
