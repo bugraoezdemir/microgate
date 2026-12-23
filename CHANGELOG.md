@@ -38,9 +38,11 @@
   decodes only the read units that hold kept positions, instead of reading the whole
   region and dropping the rest. Its cost is the region read plus one piece of a stepped
   read (`micro_reader::stepped::STEPPED_READ_BYTES`).
-- micro-reader pinned at d913f56, its release 0.7.2 (with `Reader::open_format`,
-  `File::read_with_threads`, `File::read_stepped`, and reservations that do not wait
-  on a thread already holding part of the budget).
+- micro-reader pinned at fe37e5d, its release 0.8.0 (with `Reader::open_format`,
+  `File::read_with_threads`, `File::read_stepped`, reservations that do not wait on a
+  thread already holding part of the budget, memory reserved per job instead of per
+  batch, a CZI's metadata XML parsed once per file, and reads of a set of many files
+  that no longer wait for one another).
 - dyna-zarr pinned at 0092730 (its main with the public `Out::write` and
   `Out::contiguous_mut`).
 - Re-exports micro-reader's reader crate (`microgate::reader`) and dyna-zarr's arrays
