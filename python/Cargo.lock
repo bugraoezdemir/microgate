@@ -15,6 +15,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df3ca8d1551af9c10613a1d38022524dc2ea76206f87b36e9d273bbe8e3e8d05"
 dependencies = [
  "cfg-if",
+ "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -1062,7 +1063,7 @@ dependencies = [
 [[package]]
 name = "micro-reader"
 version = "0.0.1"
-source = "git+https://github.com/bugraoezdemir/micro-reader?rev=d913f56a72541efa06d410d30b09e86d9ef8cdf3#d913f56a72541efa06d410d30b09e86d9ef8cdf3"
+source = "git+https://github.com/bugraoezdemir/micro-reader?rev=fe37e5de12513a26f0c80b0ac07693ef4e4b7f66#fe37e5de12513a26f0c80b0ac07693ef4e4b7f66"
 dependencies = [
  "micro-reader-codecs",
  "micro-reader-formats",
@@ -1072,7 +1073,7 @@ dependencies = [
 [[package]]
 name = "micro-reader-codecs"
 version = "0.0.8"
-source = "git+https://github.com/bugraoezdemir/micro-reader?rev=d913f56a72541efa06d410d30b09e86d9ef8cdf3#d913f56a72541efa06d410d30b09e86d9ef8cdf3"
+source = "git+https://github.com/bugraoezdemir/micro-reader?rev=fe37e5de12513a26f0c80b0ac07693ef4e4b7f66#fe37e5de12513a26f0c80b0ac07693ef4e4b7f66"
 dependencies = [
  "bzip2",
  "cc",
@@ -1093,7 +1094,7 @@ dependencies = [
 [[package]]
 name = "micro-reader-formats"
 version = "0.0.1"
-source = "git+https://github.com/bugraoezdemir/micro-reader?rev=d913f56a72541efa06d410d30b09e86d9ef8cdf3#d913f56a72541efa06d410d30b09e86d9ef8cdf3"
+source = "git+https://github.com/bugraoezdemir/micro-reader?rev=fe37e5de12513a26f0c80b0ac07693ef4e4b7f66#fe37e5de12513a26f0c80b0ac07693ef4e4b7f66"
 dependencies = [
  "memmap2",
  "miniz_oxide 0.8.9",

@@ -28,10 +28,10 @@ categories = ["science", "multimedia::images"]
 # [patch."https://github.com/Euro-BioImaging/ome_zarr_pyramid"]
 # ome-zarr-pyramid = { path = "../../../WS-OmeZarrPyramid/ome_zarr_pyramid/core/crates/ome-zarr-pyramid" }
 [dependencies]
-# micro-reader 0.7.2: the merge of PR #41 (tag v0.7.2; a thread that holds part of the
-# decoding budget no longer waits for more, so reads on a caller's thread pool do not
-# hang under a small limit)
-micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "d913f56a72541efa06d410d30b09e86d9ef8cdf3" }
+# micro-reader 0.8.0: the merge of PR #61 (tag v0.8.0; among others a CZI's metadata XML
+# parsed once per file, reads of a set of many files in parallel, and memory reserved
+# per job, which ends a rare hang of a batch read on a busy pool)
+micro-reader = { git = "https://github.com/bugraoezdemir/micro-reader", rev = "fe37e5de12513a26f0c80b0ac07693ef4e4b7f66" }
 # dyna main with Out::write and Out::contiguous_mut (merge of PR #39), the commit
 # ome-zarr-pyramid's crate pins below
 dyna-zarr-arrays = { git = "https://github.com/bugraoezdemir/dyna_zarr", rev = "0092730a371b1828fc55cd05d68d490fa918c669" }

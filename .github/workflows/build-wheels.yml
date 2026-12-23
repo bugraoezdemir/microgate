@@ -95,12 +95,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # The sdist is written outside the checkout: maturin 1.17.0 on Linux packs its own
+      # half-written output into the sdist when --out lies inside the source tree, and the
+      # file grows until the disk is full.
       - uses: PyO3/maturin-action@v1
         with:
           working-directory: python
           command: sdist
-          args: --out dist
+          args: --out ${{ runner.temp }}/sdist
       - uses: actions/upload-artifact@v4
         with:
           name: sdist
-          path: python/dist
+          path: ${{ runner.temp }}/sdist
